@@ -967,7 +967,7 @@ def main():
         )
     )
 
-    application.add_error_handler(error_handler)
+        application.add_error_handler(error_handler)
 
     if RENDER_URL:
         webhook_url = f"{RENDER_URL}{WEBHOOK_PATH}"
@@ -977,12 +977,11 @@ def main():
             port=PORT,
             url_path=WEBHOOK_PATH.lstrip("/"),
             webhook_url=webhook_url,
-            drop_pending_updates=True,
             allowed_updates=Update.ALL_TYPES,
         )
     else:
         logger.info("Local rejim: Polling orqali ishga tushmoqda...")
-        application.run_polling(drop_pending_updates=True)
+        application.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
 if __name__ == "__main__":
