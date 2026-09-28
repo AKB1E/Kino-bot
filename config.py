@@ -1,5 +1,5 @@
 BOT_TOKEN = ""
-ADMIN_ID = 
+ADMIN_ID = 7373082869
 
 REQUIRED_CHANNELS = [
     # "@"
