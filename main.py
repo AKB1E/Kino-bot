@@ -256,13 +256,13 @@ async def check_subscription(update, context):
             )
         ])
 
+        text = "📢 <b>Botdan foydalanish uchun quyidagi kanallarga a’zo bo‘ling:</b>"
+        reply_markup = InlineKeyboardMarkup(buttons)
+
         if update.message:
-            await update.message.reply_text(
-                "📢 <b>Botdan foydalanish uchun quyidagi "
-                "kanallarga a’zo bo‘ling:</b>",
-                parse_mode="HTML",
-                reply_markup=InlineKeyboardMarkup(buttons),
-            )
+            await update.message.reply_text(text, parse_mode="HTML", reply_markup=reply_markup)
+        elif update.callback_query:
+            await update.callback_query.message.reply_text(text, parse_mode="HTML", reply_markup=reply_markup)
 
         return False
 
@@ -850,7 +850,7 @@ def main():
             "Uni Render Environment Variables orqali kiriting."
         )
 
-    init_database()
+        init_database()
 
     application = (
         Application.builder()
@@ -967,7 +967,7 @@ def main():
         )
     )
 
-        application.add_error_handler(error_handler)
+    application.add_error_handler(error_handler)
 
     if RENDER_URL:
         webhook_url = f"{RENDER_URL}{WEBHOOK_PATH}"
@@ -986,3 +986,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
