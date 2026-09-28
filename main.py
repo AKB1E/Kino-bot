@@ -15,7 +15,6 @@ from telegram.ext import (
 
 from config import BOT_TOKEN, ADMIN_ID, REQUIRED_CHANNELS
 
-
 # =========================================================
 # SOZLAMALAR
 # =========================================================
@@ -33,30 +32,20 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
+# =========================================================
+# HOLATLAR (CONVERSATION STATES)
+# =========================================================
+
+ADD_CODE, ADD_MEDIA, CONFIRM_SAVE = range(1, 4)
 
 # =========================================================
-# ADMIN HOLATLARI
-# =========================================================
-
-ADD_MOVIE_FORWARD = 1
-ADD_MOVIE_CODE = 2
-ADD_MOVIE_NAME = 3
-
-EDIT_MOVIE_CODE = 4
-EDIT_MOVIE_NAME = 5
-
-DELETE_MOVIE_CODE = 6
-
-
-# =========================================================
-# DATABASE
+# DATABASE (MA'LUMOTLAR BAZASI)
 # =========================================================
 
 def db():
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
-
 
 def init_database():
     conn = db()
@@ -66,195 +55,74 @@ def init_database():
         CREATE TABLE IF NOT EXISTS users (
             user_id INTEGER PRIMARY KEY,
             first_name TEXT DEFAULT '',
-            username TEXT DEFAULT '',
-            joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            username TEXT DEFAULT ''
         )
     """)
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS movies (
             code TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
+            media_type TEXT NOT NULL,
             file_id TEXT NOT NULL,
-            added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            caption TEXT DEFAULT ''
         )
     """)
 
     conn.commit()
     conn.close()
 
-
 def save_user(user):
     conn = db()
-
     conn.execute("""
-        INSERT OR IGNORE INTO users
-        (user_id, first_name, username)
+        INSERT OR IGNORE INTO users (user_id, first_name, username)
         VALUES (?, ?, ?)
-    """, (
-        user.id,
-        user.first_name or "",
-        user.username or "",
-    ))
-
-    conn.execute("""
-        UPDATE users
-        SET first_name = ?, username = ?
-        WHERE user_id = ?
-    """, (
-        user.first_name or "",
-        user.username or "",
-        user.id,
-    ))
-
+    """, (user.id, user.first_name or "", user.username or ""))
     conn.commit()
     conn.close()
-
 
 def get_movie(code):
     conn = db()
-
-    movie = conn.execute(
-        """
-        SELECT code, name, file_id
-        FROM movies
-        WHERE code = ?
-        """,
-        (code,),
-    ).fetchone()
-
+    movie = conn.execute("SELECT * FROM movies WHERE code = ?", (code,)).fetchone()
     conn.close()
     return movie
 
-
-def add_movie(code, name, file_id):
+def save_movie_to_db(code, media_type, file_id, caption):
     conn = db()
-
-    conn.execute(
-        """
-        INSERT OR REPLACE INTO movies
-        (code, name, file_id)
-        VALUES (?, ?, ?)
-        """,
-        (code, name, file_id),
-    )
-
+    conn.execute("""
+        INSERT OR REPLACE INTO movies (code, media_type, file_id, caption)
+        VALUES (?, ?, ?, ?)
+    """, (code, media_type, file_id, caption))
     conn.commit()
     conn.close()
-
-
-def delete_movie(code):
-    conn = db()
-
-    cur = conn.execute(
-        "DELETE FROM movies WHERE code = ?",
-        (code,),
-    )
-
-    conn.commit()
-    deleted = cur.rowcount > 0
-    conn.close()
-
-    return deleted
-
-
-def update_movie_name(code, name):
-    conn = db()
-
-    cur = conn.execute(
-        """
-        UPDATE movies
-        SET name = ?
-        WHERE code = ?
-        """,
-        (name, code),
-    )
-
-    conn.commit()
-    updated = cur.rowcount > 0
-    conn.close()
-
-    return updated
-
-
-def users_count():
-    conn = db()
-
-    count = conn.execute(
-        "SELECT COUNT(*) FROM users"
-    ).fetchone()[0]
-
-    conn.close()
-    return count
-
-
-def movies_count():
-    conn = db()
-
-    count = conn.execute(
-        "SELECT COUNT(*) FROM movies"
-    ).fetchone()[0]
-
-    conn.close()
-    return count
-
-
-# =========================================================
-# ADMIN
-# =========================================================
 
 def is_admin(user_id):
-    return user_id == ADMIN_ID
-
+    return str(user_id) == str(ADMIN_ID)
 
 # =========================================================
-# MAJBURIY KANALLAR
+# MAJBURIY KANAL TEKSHIRUVI
 # =========================================================
 
-async def check_subscription(update, context):
+async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-
     if not REQUIRED_CHANNELS:
         return True
 
     not_joined = []
-
     for channel in REQUIRED_CHANNELS:
         try:
-            member = await context.bot.get_chat_member(
-                chat_id=channel,
-                user_id=user.id,
-            )
-
+            member = await context.bot.get_chat_member(chat_id=channel, user_id=user.id)
             if member.status in ("left", "kicked"):
                 not_joined.append(channel)
-
         except Exception as e:
-            logger.warning(
-                "Kanal tekshirishda xatolik %s: %s",
-                channel,
-                e,
-            )
+            logger.warning(f"Kanal tekshirishda xatolik {channel}: {e}")
 
     if not_joined:
         buttons = []
-
         for channel in not_joined:
             clean = channel.replace("@", "")
+            buttons.append([InlineKeyboardButton(f"📢 {channel}", url=f"https://t.me/{clean}")])
 
-            buttons.append([
-                InlineKeyboardButton(
-                    f"📢 {channel}",
-                    url=f"https://t.me/{clean}",
-                )
-            ])
-
-        buttons.append([
-            InlineKeyboardButton(
-                "✅ Tekshirish",
-                callback_data="check_subscription",
-            )
-        ])
+        buttons.append([InlineKeyboardButton("✅ Tekshirish", callback_data="check_subscription")])
 
         text = "📢 <b>Botdan foydalanish uchun quyidagi kanallarga a’zo bo‘ling:</b>"
         reply_markup = InlineKeyboardMarkup(buttons)
@@ -268,45 +136,22 @@ async def check_subscription(update, context):
 
     return True
 
-
 # =========================================================
-# START
+# START VA QIDIRUV
 # =========================================================
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-
     save_user(user)
 
     if not await check_subscription(update, context):
         return
 
-    text = (
-        "🎬 <b>Kino botiga xush kelibsiz!</b>\n\n"
-        "🔢 Kino kodini yuboring.\n"
-        "Men sizga kerakli kinoni topib beraman."
-    )
-
-    keyboard = [
-        [
-            InlineKeyboardButton("👤 Profil", callback_data="profile"),
-            InlineKeyboardButton("📊 Statistika", callback_data="stats"),
-        ],
-        [
-            InlineKeyboardButton("ℹ️ Yordam", callback_data="help"),
-        ],
-    ]
-
     await update.message.reply_text(
-        text,
-        parse_mode="HTML",
-        reply_markup=InlineKeyboardMarkup(keyboard),
+        "🎬 <b>Kino botiga xush kelibsiz!</b>\n\n"
+        "🔢 Kino <b>kodini</b> yuboring, men sizga kinoni topib beraman.",
+        parse_mode="HTML"
     )
-
-
-# =========================================================
-# KINO QIDIRISH
-# =========================================================
 
 async def movie_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
@@ -321,657 +166,191 @@ async def movie_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
 
     if not code.isdigit():
-        await update.message.reply_text(
-            "🔢 Kino kodini yuboring.\n\n"
-            "Masalan: <code>1045</code>",
-            parse_mode="HTML",
-        )
+        await update.message.reply_text("🔢 Iltimos, faqat kino kodini (raqam) yuboring.")
         return
 
     movie = get_movie(code)
 
     if not movie:
-        await update.message.reply_text(
-            "❌ <b>Bunday kino topilmadi.</b>\n\n"
-            "🔢 Kodni tekshirib, qaytadan yuboring.",
-            parse_mode="HTML",
-        )
+        await update.message.reply_text("❌ <b>Bunday kodli kino topilmadi.</b>", parse_mode="HTML")
         return
 
-    await update.message.reply_text(
-        f"🎬 <b>{movie['name']}</b>\n\n"
-        "⏳ Kino yuborilmoqda...",
-        parse_mode="HTML",
-    )
-
-    try:
+    # Saqlangan faylni yuborish
+    if movie['media_type'] == 'video':
         await update.message.reply_video(
-            video=movie["file_id"],
-            caption=f"🎬 <b>{movie['name']}</b>",
-            parse_mode="HTML",
+            video=movie['file_id'],
+            caption=movie['caption'],
+            parse_mode="HTML"
+        )
+    elif movie['media_type'] == 'photo':
+        await update.message.reply_photo(
+            photo=movie['file_id'],
+            caption=movie['caption'],
+            parse_mode="HTML"
+        )
+    elif movie['media_type'] == 'document':
+        await update.message.reply_document(
+            document=movie['file_id'],
+            caption=movie['caption'],
+            parse_mode="HTML"
         )
 
-    except Exception:
-        logger.exception("Kino yuborishda xatolik")
-
-        await update.message.reply_text(
-            "❌ Kinoni yuborishda xatolik yuz berdi.\n"
-            "Iltimos, keyinroq qayta urinib ko‘ring."
-        )
-
-
 # =========================================================
-# PROFIL
+# ADMIN: KINO QO'SHISH VA SAQLASH (MANYBOT KABI)
 # =========================================================
 
-async def profile(update, context):
-    query = update.callback_query
-    await query.answer()
-
-    user = query.from_user
-
-    text = (
-        "👤 <b>Sizning profilingiz</b>\n\n"
-        f"🆔 ID: <code>{user.id}</code>\n"
-        f"👤 Ism: {user.first_name or '-'}"
-    )
-
-    if user.username:
-        text += f"\n🔗 Username: @{user.username}"
-
-    await query.message.edit_text(
-        text,
-        parse_mode="HTML",
-    )
-
-
-# =========================================================
-# STATISTIKA
-# =========================================================
-
-async def stats(update, context):
-    query = update.callback_query
-    await query.answer()
-
-    text = (
-        "📊 <b>Bot statistikasi</b>\n\n"
-        f"👥 Foydalanuvchilar: <b>{users_count()}</b>\n"
-        f"🎬 Kinolar: <b>{movies_count()}</b>"
-    )
-
-    await query.message.edit_text(
-        text,
-        parse_mode="HTML",
-    )
-
-
-# =========================================================
-# YORDAM
-# =========================================================
-
-async def help_menu(update, context):
-    query = update.callback_query
-    await query.answer()
-
-    text = (
-        "ℹ️ <b>Botdan foydalanish</b>\n\n"
-        "1️⃣ Kino kodini toping.\n"
-        "2️⃣ Kodni botga yuboring.\n"
-        "3️⃣ Bot sizga kinoni yuboradi.\n\n"
-        "Masalan:\n"
-        "<code>1045</code>"
-    )
-
-    await query.message.edit_text(
-        text,
-        parse_mode="HTML",
-    )
-
-
-# =========================================================
-# MAJBURIY KANAL TEKSHIRISH
-# =========================================================
-
-async def check_subscription_callback(update, context):
-    query = update.callback_query
-    user = query.from_user
-
-    not_joined = []
-
-    for channel in REQUIRED_CHANNELS:
-        try:
-            member = await context.bot.get_chat_member(
-                chat_id=channel,
-                user_id=user.id,
-            )
-
-            if member.status in ("left", "kicked"):
-                not_joined.append(channel)
-
-        except Exception:
-            not_joined.append(channel)
-
-    if not_joined:
-        await query.answer(
-            "❌ Hali barcha kanallarga a’zo bo‘lmagansiz.",
-            show_alert=True,
-        )
+async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("❌ Sizda admin huquqi yo'q.")
         return
 
-    await query.answer()
-
-    await query.message.edit_text(
-        "✅ <b>A’zolik tasdiqlandi!</b>\n\n"
-        "🔢 Endi kino kodini yuboring.",
-        parse_mode="HTML",
-    )
-
-
-# =========================================================
-# ADMIN PANEL
-# =========================================================
-
-def admin_keyboard():
-    return InlineKeyboardMarkup([
-        [
-            InlineKeyboardButton(
-                "➕ Kino qo‘shish",
-                callback_data="admin_add",
-            ),
-            InlineKeyboardButton(
-                "🗑 Kino o‘chirish",
-                callback_data="admin_delete",
-            ),
-        ],
-        [
-            InlineKeyboardButton(
-                "✏️ Kino tahrirlash",
-                callback_data="admin_edit",
-            ),
-            InlineKeyboardButton(
-                "📊 Statistika",
-                callback_data="admin_stats",
-            ),
-        ],
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("➕ Yangi kino qo'shish", callback_data="add_movie_start")]
     ])
 
-
-async def admin_panel(update, context):
-    user = update.effective_user
-
-    if not is_admin(user.id):
-        await update.message.reply_text(
-            "❌ Sizda admin huquqi yo‘q."
-        )
-        return
-
     await update.message.reply_text(
-        "👑 <b>ADMIN PANEL</b>\n\n"
-        "Kerakli bo‘limni tanlang:",
+        "👑 <b>ADMIN PANEL</b>\n\nKino qo'shish uchun quyidagi tugmani bosing:",
         parse_mode="HTML",
-        reply_markup=admin_keyboard(),
+        reply_markup=keyboard
     )
 
-
-# =========================================================
-# KINO QO‘SHISH
-# =========================================================
-
-async def admin_add_start(update, context):
+async def add_movie_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
-    if not is_admin(query.from_user.id):
-        return ConversationHandler.END
-
     await query.message.reply_text(
-        "🎬 <b>Kino qo‘shish</b>\n\n"
-        "📨 Kino kanalidagi video postni "
-        "<b>Uzatish (Forward)</b> orqali shu yerga yuboring.",
-        parse_mode="HTML",
+        "1️⃣ <b>Kino uchun kod kiriting:</b>\n"
+        "(Masalan: <code>123</code>)",
+        parse_mode="HTML"
     )
+    return ADD_CODE
 
-    return ADD_MOVIE_FORWARD
+async def receive_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    code = update.message.text.strip()
 
+    if not code.isdigit():
+        await update.message.reply_text("❌ Kod faqat raqamlardan iborat bo'lishi kerak. Qayta kiriting:")
+        return ADD_CODE
 
-async def admin_receive_forward(update, context):
-    if not is_admin(update.effective_user.id):
-        return ConversationHandler.END
+    context.user_data["temp_code"] = code
 
-    message = update.message
+    await update.message.reply_text(
+        f"✅ Kod saqlandi: <code>{code}</code>\n\n"
+        "2️⃣ Endi kino <b>postini</b> yuboring (Video, Rasm yoki Fayl).\n"
+        "<i>Matni (caption) bo'lsa, uni ham birga yuboring.</i>",
+        parse_mode="HTML"
+    )
+    return ADD_MEDIA
 
+async def receive_media(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = update.message
+    
     file_id = None
+    media_type = None
+    caption = msg.caption or ""
 
-    if message.video:
-        file_id = message.video.file_id
-
-    elif message.document:
-        file_id = message.document.file_id
+    if msg.video:
+        file_id = msg.video.file_id
+        media_type = "video"
+    elif msg.photo:
+        file_id = msg.photo[-1].file_id
+        media_type = "photo"
+    elif msg.document:
+        file_id = msg.document.file_id
+        media_type = "document"
 
     if not file_id:
-        await message.reply_text(
-            "❌ Video topilmadi.\n\n"
-            "Kino kanalidagi video postni "
-            "<b>Uzatish (Forward)</b> orqali yuboring.",
-            parse_mode="HTML",
-        )
-        return ADD_MOVIE_FORWARD
+        await msg.reply_text("❌ Iltimos, video, rasm yoki fayl yuboring!")
+        return ADD_MEDIA
 
-    context.user_data["movie_file_id"] = file_id
+    # Vaqtinchalik xotiraga olamiz
+    context.user_data["temp_file_id"] = file_id
+    context.user_data["temp_media_type"] = media_type
+    context.user_data["temp_caption"] = caption
 
-    await message.reply_text(
-        "🔢 Endi kino kodini yuboring.\n\n"
-        "Masalan: <code>1045</code>",
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("💾 Saqlash", callback_data="confirm_save")],
+        [InlineKeyboardButton("❌ Bekor qilish", callback_data="cancel_save")]
+    ])
+
+    await msg.reply_text(
+        "📋 <b>Ma'lumotlar qabul qilindi!</b>\n\n"
+        f"🔢 Kod: <code>{context.user_data['temp_code']}</code>\n"
+        f"📁 Fayl turi: {media_type.capitalize()}\n"
+        f"📝 Matn: {caption if caption else 'Mavjud emas'}\n\n"
+        "<b>Kinolarni bazaga joylash uchun «💾 Saqlash» tugmasini bosing:</b>",
         parse_mode="HTML",
+        reply_markup=keyboard
     )
+    return CONFIRM_SAVE
 
-    return ADD_MOVIE_CODE
-
-
-async def admin_receive_code(update, context):
-    if not is_admin(update.effective_user.id):
-        return ConversationHandler.END
-
-    code = update.message.text.strip()
-
-    if not code.isdigit():
-        await update.message.reply_text(
-            "❌ Kod faqat raqamlardan iborat bo‘lsin.\n"
-            "Masalan: <code>1045</code>",
-            parse_mode="HTML",
-        )
-        return ADD_MOVIE_CODE
-
-    context.user_data["movie_code"] = code
-
-    await update.message.reply_text(
-        "🎬 Kino nomini yuboring.\n\n"
-        "Masalan:\n"
-        "<code>Interstellar (2014)</code>",
-        parse_mode="HTML",
-    )
-
-    return ADD_MOVIE_NAME
-
-
-async def admin_receive_name(update, context):
-    if not is_admin(update.effective_user.id):
-        return ConversationHandler.END
-
-    name = update.message.text.strip()
-
-    if not name:
-        await update.message.reply_text(
-            "❌ Kino nomi bo‘sh bo‘lishi mumkin emas."
-        )
-        return ADD_MOVIE_NAME
-
-    file_id = context.user_data.get("movie_file_id")
-    code = context.user_data.get("movie_code")
-
-    if not file_id or not code:
-        await update.message.reply_text(
-            "❌ Ma’lumotlar yo‘qolgan. Qaytadan urinib ko‘ring."
-        )
-        return ConversationHandler.END
-
-    add_movie(
-        code=code,
-        name=name,
-        file_id=file_id,
-    )
-
-    context.user_data.clear()
-
-    await update.message.reply_text(
-        "✅ <b>Kino muvaffaqiyatli qo‘shildi!</b>\n\n"
-        f"🔢 Kod: <code>{code}</code>\n"
-        f"🎬 Nomi: <b>{name}</b>",
-        parse_mode="HTML",
-    )
-
-    return ConversationHandler.END
-
-
-# =========================================================
-# KINO O‘CHIRISH
-# =========================================================
-
-async def admin_delete_start(update, context):
+async def confirm_save_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
-    if not is_admin(query.from_user.id):
-        return ConversationHandler.END
+    if query.data == "confirm_save":
+        code = context.user_data.get("temp_code")
+        file_id = context.user_data.get("temp_file_id")
+        media_type = context.user_data.get("temp_media_type")
+        caption = context.user_data.get("temp_caption")
 
-    await query.message.reply_text(
-        "🗑 O‘chirmoqchi bo‘lgan kino kodini yuboring."
-    )
+        # Bazaga saqlaymiz
+        save_movie_to_db(code, media_type, file_id, caption)
+        context.user_data.clear()
 
-    return DELETE_MOVIE_CODE
-
-
-async def admin_delete_code(update, context):
-    if not is_admin(update.effective_user.id):
-        return ConversationHandler.END
-
-    code = update.message.text.strip()
-
-    if not code.isdigit():
-        await update.message.reply_text(
-            "❌ Kino kodi faqat raqamlardan iborat."
+        await query.message.edit_text(
+            f"🎉 <b>Kino muvaffaqiyatli saqlandi!</b>\n\n"
+            f"🔢 Kod: <code>{code}</code>",
+            parse_mode="HTML"
         )
-        return DELETE_MOVIE_CODE
-
-    movie = get_movie(code)
-
-    if not movie:
-        await update.message.reply_text(
-            "❌ Bu kod bilan kino topilmadi."
-        )
-        return ConversationHandler.END
-
-    delete_movie(code)
-
-    await update.message.reply_text(
-        "✅ Kino o‘chirildi!\n\n"
-        f"🔢 Kod: <code>{code}</code>\n"
-        f"🎬 {movie['name']}",
-        parse_mode="HTML",
-    )
+    else:
+        context.user_data.clear()
+        await query.message.edit_text("❌ Saqlash bekor qilindi.")
 
     return ConversationHandler.END
 
-
-# =========================================================
-# KINO TAHRIRLASH
-# =========================================================
-
-async def admin_edit_start(update, context):
+async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    await query.answer()
+    if await check_subscription(update, context):
+        await query.answer("✅ A'zolik tasdiqlandi!")
+        await query.message.edit_text("✅ <b>A’zolik tasdiqlandi!</b>\n\n🔢 Endi kino kodini yuboring.", parse_mode="HTML")
 
-    if not is_admin(query.from_user.id):
-        return ConversationHandler.END
-
-    await query.message.reply_text(
-        "✏️ Tahrirlamoqchi bo‘lgan kino kodini yuboring."
-    )
-
-    return EDIT_MOVIE_CODE
-
-
-async def admin_edit_code(update, context):
-    if not is_admin(update.effective_user.id):
-        return ConversationHandler.END
-
-    code = update.message.text.strip()
-
-    if not code.isdigit():
-        await update.message.reply_text(
-            "❌ Kino kodi faqat raqamlardan iborat."
-        )
-        return EDIT_MOVIE_CODE
-
-    movie = get_movie(code)
-
-    if not movie:
-        await update.message.reply_text(
-            "❌ Bu kod bilan kino topilmadi."
-        )
-        return ConversationHandler.END
-
-    context.user_data["edit_code"] = code
-
-    await update.message.reply_text(
-        f"🎬 Hozirgi nomi:\n<b>{movie['name']}</b>\n\n"
-        "📝 Yangi kino nomini yuboring.",
-        parse_mode="HTML",
-    )
-
-    return EDIT_MOVIE_NAME
-
-
-async def admin_edit_name(update, context):
-    if not is_admin(update.effective_user.id):
-        return ConversationHandler.END
-
-    code = context.user_data.get("edit_code")
-    name = update.message.text.strip()
-
-    if not code:
-        return ConversationHandler.END
-
-    if not name:
-        await update.message.reply_text(
-            "❌ Kino nomi bo‘sh bo‘lishi mumkin emas."
-        )
-        return EDIT_MOVIE_NAME
-
-    update_movie_name(code, name)
-
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
-
-    await update.message.reply_text(
-        "✅ Kino nomi yangilandi!\n\n"
-        f"🔢 Kod: <code>{code}</code>\n"
-        f"🎬 Yangi nom: <b>{name}</b>",
-        parse_mode="HTML",
-    )
-
+    await update.message.reply_text("❌ Jarayon bekor qilindi.")
     return ConversationHandler.END
 
-
 # =========================================================
-# ADMIN STATISTIKA
-# =========================================================
-
-async def admin_stats(update, context):
-    query = update.callback_query
-    await query.answer()
-
-    if not is_admin(query.from_user.id):
-        return
-
-    text = (
-        "📊 <b>ADMIN STATISTIKASI</b>\n\n"
-        f"👥 Foydalanuvchilar: <b>{users_count()}</b>\n"
-        f"🎬 Kinolar: <b>{movies_count()}</b>"
-    )
-
-    await query.message.reply_text(
-        text,
-        parse_mode="HTML",
-    )
-
-
-# =========================================================
-# BEKOR QILISH
-# =========================================================
-
-async def cancel(update, context):
-    context.user_data.clear()
-
-    await update.message.reply_text(
-        "❌ Amal bekor qilindi."
-    )
-
-    return ConversationHandler.END
-
-
-# =========================================================
-# CALLBACKLAR
-# =========================================================
-
-async def callbacks(update, context):
-    query = update.callback_query
-
-    if query.data == "profile":
-        await profile(update, context)
-
-    elif query.data == "stats":
-        await stats(update, context)
-
-    elif query.data == "help":
-        await help_menu(update, context)
-
-    elif query.data == "check_subscription":
-        await check_subscription_callback(update, context)
-
-    elif query.data == "admin_stats":
-        await admin_stats(update, context)
-
-
-# =========================================================
-# XATOLAR
-# =========================================================
-
-async def error_handler(update, context):
-    logger.error(
-        "Bot xatosi:",
-        exc_info=context.error,
-    )
-
-
-# =========================================================
-# MAIN
+# MAIN (ISHGA TUSHIRISH)
 # =========================================================
 
 def main():
-    if not BOT_TOKEN:
-        raise ValueError(
-            "BOT_TOKEN topilmadi. "
-            "Uni Render Environment Variables orqali kiriting."
-        )
+    init_database()
 
-    if not ADMIN_ID:
-        raise ValueError(
-            "ADMIN_ID topilmadi. "
-            "Uni Render Environment Variables orqali kiriting."
-        )
+    application = Application.builder().token(BOT_TOKEN).build()
 
-        init_database()
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("admin", admin_panel))
+    application.add_handler(CallbackQueryHandler(check_sub_callback, pattern="^check_subscription$"))
 
-    application = (
-        Application.builder()
-        .token(BOT_TOKEN)
-        .build()
-    )
-
-    application.add_handler(
-        CommandHandler("start", start)
-    )
-
-    application.add_handler(
-        CommandHandler("admin", admin_panel)
-    )
-
+    # Manybot uslubidagi dialog handler
     add_movie_handler = ConversationHandler(
-        entry_points=[
-            CallbackQueryHandler(
-                admin_add_start,
-                pattern="^admin_add$",
-            )
-        ],
+        entry_points=[CallbackQueryHandler(add_movie_start, pattern="^add_movie_start$")],
         states={
-            ADD_MOVIE_FORWARD: [
-                MessageHandler(
-                    filters.VIDEO | filters.Document.ALL,
-                    admin_receive_forward,
-                )
-            ],
-            ADD_MOVIE_CODE: [
-                MessageHandler(
-                    filters.TEXT & ~filters.COMMAND,
-                    admin_receive_code,
-                )
-            ],
-            ADD_MOVIE_NAME: [
-                MessageHandler(
-                    filters.TEXT & ~filters.COMMAND,
-                    admin_receive_name,
-                )
-            ],
+            ADD_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_code)],
+            ADD_MEDIA: [MessageHandler(filters.VIDEO | filters.PHOTO | filters.Document.ALL, receive_media)],
+            CONFIRM_SAVE: [CallbackQueryHandler(confirm_save_callback, pattern="^(confirm_save|cancel_save)$")]
         },
-        fallbacks=[
-            CommandHandler("cancel", cancel)
-        ],
+        fallbacks=[CommandHandler("cancel", cancel)],
         per_user=True,
         per_chat=True,
     )
 
     application.add_handler(add_movie_handler)
-
-    delete_movie_handler = ConversationHandler(
-        entry_points=[
-            CallbackQueryHandler(
-                admin_delete_start,
-                pattern="^admin_delete$",
-            )
-        ],
-        states={
-            DELETE_MOVIE_CODE: [
-                MessageHandler(
-                    filters.TEXT & ~filters.COMMAND,
-                    admin_delete_code,
-                )
-            ]
-        },
-        fallbacks=[
-            CommandHandler("cancel", cancel)
-        ],
-        per_user=True,
-        per_chat=True,
-    )
-
-    application.add_handler(delete_movie_handler)
-
-    edit_movie_handler = ConversationHandler(
-        entry_points=[
-            CallbackQueryHandler(
-                admin_edit_start,
-                pattern="^admin_edit$",
-            )
-        ],
-        states={
-            EDIT_MOVIE_CODE: [
-                MessageHandler(
-                    filters.TEXT & ~filters.COMMAND,
-                    admin_edit_code,
-                )
-            ],
-            EDIT_MOVIE_NAME: [
-                MessageHandler(
-                    filters.TEXT & ~filters.COMMAND,
-                    admin_edit_name,
-                )
-            ],
-        },
-        fallbacks=[
-            CommandHandler("cancel", cancel)
-        ],
-        per_user=True,
-        per_chat=True,
-    )
-
-    application.add_handler(edit_movie_handler)
-
-    application.add_handler(
-        CallbackQueryHandler(callbacks)
-    )
-
-    application.add_handler(
-        MessageHandler(
-            filters.TEXT & ~filters.COMMAND,
-            movie_search,
-        )
-    )
-
-    application.add_error_handler(error_handler)
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, movie_search))
 
     if RENDER_URL:
         webhook_url = f"{RENDER_URL}{WEBHOOK_PATH}"
-        logger.info("Webhook orqali ishga tushmoqda: %s", webhook_url)
         application.run_webhook(
             listen="0.0.0.0",
             port=PORT,
@@ -980,9 +359,7 @@ def main():
             allowed_updates=Update.ALL_TYPES,
         )
     else:
-        logger.info("Local rejim: Polling orqali ishga tushmoqda...")
         application.run_polling(allowed_updates=Update.ALL_TYPES)
-
 
 if __name__ == "__main__":
     main()
