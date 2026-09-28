@@ -23,6 +23,7 @@ from config import BOT_TOKEN, ADMIN_ID, REQUIRED_CHANNELS
 PORT = int(os.getenv("PORT", "10000"))
 RENDER_URL = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
 WEBHOOK_PATH = "/telegram"
+
 DATABASE = "kino_bot.db"
 
 logging.basicConfig(
@@ -34,17 +35,17 @@ logger = logging.getLogger(__name__)
 
 
 # =========================================================
-# HOLATLAR
+# ADMIN HOLATLARI
 # =========================================================
 
 ADD_MOVIE_FORWARD = 1
 ADD_MOVIE_CODE = 2
 ADD_MOVIE_NAME = 3
 
-DELETE_MOVIE_CODE = 4
+EDIT_MOVIE_CODE = 4
+EDIT_MOVIE_NAME = 5
 
-EDIT_MOVIE_CODE = 5
-EDIT_MOVIE_NAME = 6
+DELETE_MOVIE_CODE = 6
 
 
 # =========================================================
@@ -152,7 +153,6 @@ def delete_movie(code):
 
     conn.commit()
     deleted = cur.rowcount > 0
-
     conn.close()
 
     return deleted
@@ -172,7 +172,6 @@ def update_movie_name(code, name):
 
     conn.commit()
     updated = cur.rowcount > 0
-
     conn.close()
 
     return updated
@@ -186,7 +185,6 @@ def users_count():
     ).fetchone()[0]
 
     conn.close()
-
     return count
 
 
@@ -198,7 +196,6 @@ def movies_count():
     ).fetchone()[0]
 
     conn.close()
-
     return count
 
 
@@ -234,7 +231,7 @@ async def check_subscription(update, context):
 
         except Exception as e:
             logger.warning(
-                "Kanal tekshirish xatosi %s: %s",
+                "Kanal tekshirishda xatolik %s: %s",
                 channel,
                 e,
             )
@@ -261,7 +258,7 @@ async def check_subscription(update, context):
 
         if update.message:
             await update.message.reply_text(
-                "📢 <b>Botdan foydalanish uchun "
+                "📢 <b>Botdan foydalanish uchun quyidagi "
                 "kanallarga a’zo bo‘ling:</b>",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(buttons),
@@ -284,23 +281,24 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await check_subscription(update, context):
         return
 
+    text = (
+        "🎬 <b>Kino botiga xush kelibsiz!</b>\n\n"
+        "🔢 Kino kodini yuboring.\n"
+        "Men sizga kerakli kinoni topib beraman."
+    )
+
     keyboard = [
         [
-            InlineKeyboardButton(
-                "👤 Profil",
-                callback_data="profile",
-            ),
-            InlineKeyboardButton(
-                "ℹ️ Yordam",
-                callback_data="help",
-            ),
+            InlineKeyboardButton("👤 Profil", callback_data="profile"),
+            InlineKeyboardButton("📊 Statistika", callback_data="stats"),
+        ],
+        [
+            InlineKeyboardButton("ℹ️ Yordam", callback_data="help"),
         ],
     ]
 
     await update.message.reply_text(
-        "🎬 <b>Kino botiga xush kelibsiz!</b>\n\n"
-        "🔢 Kino kodini yuboring.\n"
-        "Bot sizga kerakli kinoni topib beradi.",
+        text,
         parse_mode="HTML",
         reply_markup=InlineKeyboardMarkup(keyboard),
     )
@@ -310,12 +308,11 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # KINO QIDIRISH
 # =========================================================
 
-async def movie_search(update, context):
+async def movie_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return
 
     user = update.effective_user
-
     save_user(user)
 
     if not await check_subscription(update, context):
@@ -325,7 +322,7 @@ async def movie_search(update, context):
 
     if not code.isdigit():
         await update.message.reply_text(
-            "🔢 <b>Kino kodini yuboring.</b>\n\n"
+            "🔢 Kino kodini yuboring.\n\n"
             "Masalan: <code>1045</code>",
             parse_mode="HTML",
         )
@@ -336,10 +333,16 @@ async def movie_search(update, context):
     if not movie:
         await update.message.reply_text(
             "❌ <b>Bunday kino topilmadi.</b>\n\n"
-            "🔢 Kodni tekshirib qayta yuboring.",
+            "🔢 Kodni tekshirib, qaytadan yuboring.",
             parse_mode="HTML",
         )
         return
+
+    await update.message.reply_text(
+        f"🎬 <b>{movie['name']}</b>\n\n"
+        "⏳ Kino yuborilmoqda...",
+        parse_mode="HTML",
+    )
 
     try:
         await update.message.reply_video(
@@ -352,7 +355,8 @@ async def movie_search(update, context):
         logger.exception("Kino yuborishda xatolik")
 
         await update.message.reply_text(
-            "❌ Kinoni yuborishda xatolik yuz berdi."
+            "❌ Kinoni yuborishda xatolik yuz berdi.\n"
+            "Iltimos, keyinroq qayta urinib ko‘ring."
         )
 
 
@@ -362,7 +366,6 @@ async def movie_search(update, context):
 
 async def profile(update, context):
     query = update.callback_query
-
     await query.answer()
 
     user = query.from_user
@@ -383,31 +386,54 @@ async def profile(update, context):
 
 
 # =========================================================
-# YORDAM
+# STATISTIKA
 # =========================================================
 
-async def help_menu(update, context):
+async def stats(update, context):
     query = update.callback_query
-
     await query.answer()
 
+    text = (
+        "📊 <b>Bot statistikasi</b>\n\n"
+        f"👥 Foydalanuvchilar: <b>{users_count()}</b>\n"
+        f"🎬 Kinolar: <b>{movies_count()}</b>"
+    )
+
     await query.message.edit_text(
-        "ℹ️ <b>Botdan foydalanish</b>\n\n"
-        "1️⃣ Kino kodini toping.\n"
-        "2️⃣ Kodni botga yuboring.\n"
-        "3️⃣ Bot kinoni yuboradi.\n\n"
-        "Masalan: <code>1045</code>",
+        text,
         parse_mode="HTML",
     )
 
 
 # =========================================================
-# MAJBURIY KANALNI QAYTA TEKSHIRISH
+# YORDAM
+# =========================================================
+
+async def help_menu(update, context):
+    query = update.callback_query
+    await query.answer()
+
+    text = (
+        "ℹ️ <b>Botdan foydalanish</b>\n\n"
+        "1️⃣ Kino kodini toping.\n"
+        "2️⃣ Kodni botga yuboring.\n"
+        "3️⃣ Bot sizga kinoni yuboradi.\n\n"
+        "Masalan:\n"
+        "<code>1045</code>"
+    )
+
+    await query.message.edit_text(
+        text,
+        parse_mode="HTML",
+    )
+
+
+# =========================================================
+# MAJBURIY KANAL TEKSHIRISH
 # =========================================================
 
 async def check_subscription_callback(update, context):
     query = update.callback_query
-
     user = query.from_user
 
     not_joined = []
@@ -427,7 +453,7 @@ async def check_subscription_callback(update, context):
 
     if not_joined:
         await query.answer(
-            "❌ Hali barcha kanallarga a’zo bo‘lmadingiz.",
+            "❌ Hali barcha kanallarga a’zo bo‘lmagansiz.",
             show_alert=True,
         )
         return
@@ -435,12 +461,12 @@ async def check_subscription_callback(update, context):
     await query.answer()
 
     await query.message.edit_text(
-        "✅ <b>A'zolik tasdiqlandi!</b>\n"
+        "✅ <b>A’zolik tasdiqlandi!</b>\n\n"
         "🔢 Endi kino kodini yuboring.",
         parse_mode="HTML",
-            )
+    )
 
-                                                                                                                                                                                                                                                                                                                                                                                                                                    "❌ <b>Bunday kino topilmadi.</b>\n\n"
+
 # =========================================================
 # ADMIN PANEL
 # =========================================================
@@ -783,6 +809,9 @@ async def callbacks(update, context):
     if query.data == "profile":
         await profile(update, context)
 
+    elif query.data == "stats":
+        await stats(update, context)
+
     elif query.data == "help":
         await help_menu(update, context)
 
@@ -829,18 +858,13 @@ def main():
         .build()
     )
 
-    application.add_handler(
+        application.add_handler(
         CommandHandler("start", start)
     )
 
     application.add_handler(
         CommandHandler("admin", admin_panel)
     )
-
-
-    # =====================================================
-    # KINO QO‘SHISH
-    # =====================================================
 
     add_movie_handler = ConversationHandler(
         entry_points=[
@@ -878,11 +902,6 @@ def main():
 
     application.add_handler(add_movie_handler)
 
-
-    # =====================================================
-    # KINO O‘CHIRISH
-    # =====================================================
-
     delete_movie_handler = ConversationHandler(
         entry_points=[
             CallbackQueryHandler(
@@ -906,11 +925,6 @@ def main():
     )
 
     application.add_handler(delete_movie_handler)
-
-
-    # =====================================================
-    # KINO TAHRIRLASH
-    # =====================================================
 
     edit_movie_handler = ConversationHandler(
         entry_points=[
@@ -942,19 +956,9 @@ def main():
 
     application.add_handler(edit_movie_handler)
 
-
-    # =====================================================
-    # CALLBACKLAR
-    # =====================================================
-
     application.add_handler(
         CallbackQueryHandler(callbacks)
     )
-
-
-    # =====================================================
-    # KINO KODI
-    # =====================================================
 
     application.add_handler(
         MessageHandler(
@@ -963,145 +967,23 @@ def main():
         )
     )
 
-
-    # =====================================================
-    # XATOLAR
-    # =====================================================
-
     application.add_error_handler(error_handler)
 
-
-    # =====================================================
-    # WEBHOOK
-    # =====================================================
-
-    if not RENDER_URL:
-        raise ValueError(
-            "RENDER_EXTERNAL_URL topilmadi. "
-            "Render Environment Variables tekshiring."
+    if RENDER_URL:
+        webhook_url = f"{RENDER_URL}{WEBHOOK_PATH}"
+        logger.info("Webhook orqali ishga tushmoqda: %s", webhook_url)
+        application.run_webhook(
+            listen="0.0.0.0",
+            port=PORT,
+            url_path=WEBHOOK_PATH.lstrip("/"),
+            webhook_url=webhook_url,
+            drop_pending_updates=True,
+            allowed_updates=Update.ALL_TYPES,
         )
+    else:
+        logger.info("Local rejim: Polling orqali ishga tushmoqda...")
+        application.run_polling(drop_pending_updates=True)
 
-    webhook_url = f"{RENDER_URL}{WEBHOOK_PATH}"
-
-    logger.info(
-        "Webhook URL: %s",
-        webhook_url,
-    )
-
-    application.run_webhook(
-        listen="0.0.0.0",
-        port=PORT,
-        url_path=WEBHOOK_PATH.lstrip("/"),
-        webhook_url=webhook_url,
-        drop_pending_updates=True,
-        allowed_updates=Update.ALL_TYPES,
-    )
-
-
-# =========================================================
-# ISHGA TUSHIRISH
-# =========================================================
 
 if __name__ == "__main__":
-    main()                                                                                                                                                                                                                                                                                                                                                                                                                                                "🔢 Kodni tekshirib, qaytadan yuboring.",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                            parse_mode="HTML"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                    )
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                            return
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                await update.message.reply_text(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        f"🎬 <b>{movie['name']}</b>",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                parse_mode="HTML"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    )
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        # Kinoni foydalanuvchiga yuborish
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            await update.message.reply_video(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    video=movie["file_id"],
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            caption=f"🎬 <b>{movie['name']}</b>",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    parse_mode="HTML"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        )
-
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        # =========================================================
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        # ADMIN TEKSHIRUVI
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        # =========================================================
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        def is_admin(user_id: int) -> bool:
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            return user_id == ADMIN_ID
-
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            async def admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                user = update.effective_user
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    if not is_admin(user.id):
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            await update.message.reply_text(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        "❌ Sizda admin huquqi yo‘q."
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                )
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        return
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            await update.message.reply_text(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    "👑 <b>ADMIN PANEL</b>\n\n"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            "🎬 Kino qo‘shish funksiyasini keyingi bosqichda qo‘shamiz.\n"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    "📊 Statistika\n"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            "👥 Foydalanuvchilar\n"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    "📢 Reklama\n"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            "📣 Majburiy kanallar",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    parse_mode="HTML"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        )
-
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        # =========================================================
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        # XATOLARNI USHLASH
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        # =========================================================
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        async def error_handler(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            update: object,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                context: ContextTypes.DEFAULT_TYPE
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ):
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    logger.error(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            "Botda xatolik yuz berdi:",
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    exc_info=context.error
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        )
-
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        # =========================================================
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        # BOTNI ISHGA TUSHIRISH
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        # =========================================================
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        def main():
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            if not BOT_TOKEN:
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    raise ValueError(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                "BOT_TOKEN topilmadi. "
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            "Render Environment Variables orqali BOT_TOKEN qo‘ying."
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    )
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        if not ADMIN_ID:
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                raise ValueError(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            "ADMIN_ID topilmadi. "
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        "Render Environment Variables orqali ADMIN_ID qo‘ying."
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                )
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    init_database()
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        application = Application.builder().token(BOT_TOKEN).build()
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            application.add_handler(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    CommandHandler("start", start)
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        )
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            application.add_handler(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    CommandHandler("admin", admin)
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        )
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            application.add_handler(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    MessageHandler(
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                filters.TEXT & ~filters.COMMAND,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            find_movie
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    )
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    if __name__ == "__main__":
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           
+    main()
