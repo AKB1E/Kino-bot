@@ -858,7 +858,7 @@ def main():
         .build()
     )
 
-        application.add_handler(
+    application.add_handler(
         CommandHandler("start", start)
     )
 
