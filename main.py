@@ -434,11 +434,12 @@ async def check_subscription_callback(update, context):
 
     await query.answer()
 
-        await query.message.edit_text(
+    await query.message.edit_text(
         "✅ <b>A'zolik tasdiqlandi!</b>\n"
         "🔢 Endi kino kodini yuboring.",
         parse_mode="HTML",
-        )
+            )
+
                                                                                                                                                                                                                                                                                                                                                                                                                                     "❌ <b>Bunday kino topilmadi.</b>\n\n"
 # =========================================================
 # ADMIN PANEL
