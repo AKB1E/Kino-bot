@@ -3,7 +3,7 @@ import logging
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
-from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -75,6 +75,10 @@ def init_database():
             views INT DEFAULT 0
         );
     """)
+    
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by BIGINT DEFAULT 0;")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;")
+    cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS views INT DEFAULT 0;")
 
     conn.commit()
     conn.close()
@@ -94,7 +98,6 @@ def get_movies(query_text):
     conn = get_db_connection()
     cur = conn.cursor()
     
-    # Aniq kod yoki nomining bir qismi bo'yicha qidiruv (Smart Search)
     cur.execute("SELECT * FROM movies WHERE code = %s OR LOWER(name) LIKE %s", 
                 (query_text, f"%{query_text.lower()}%"))
     movies = cur.fetchall()
@@ -273,16 +276,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     text = update.message.text.strip()
 
-    # Admin knopkalari
-    if text == "➕ Kino qo'shish" and is_admin(user.id):
-        return
-    elif text == "🗑 Kino o'chirish" and is_admin(user.id):
-        return
-    elif text == "📢 Xabar tarqatish" and is_admin(user.id):
-        return
-
-    # Foydalanuvchi knopkalari
-    elif text == "📊 Statistika":
+    if text == "📊 Statistika":
         u_count, m_count, ref_count = get_stats(user.id)
         msg = (
             f"📊 <b>BOT STATISTIKASI</b>\n\n"
@@ -309,7 +303,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("❌ Hozircha kinolar mavjud emas.")
             return
         
-        msg = "🔥 <b>ENG KOP KO'RILGAN TOP-10 KINOLAR:</b>\n\n"
+        msg = "🔥 <b>ENG KO'P KO'RILGAN TOP-10 KINOLAR:</b>\n\n"
         for idx, m in enumerate(top, 1):
             msg += f"{idx}. <b>{m['name']}</b> — Kod: <code>{m['code']}</code> (👁 {m['views']} marta)\n"
         
@@ -320,13 +314,11 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(
             "❓ <b>Botdan foydalanish yordami:</b>\n\n"
             "• Kinoni topish uchun uning <b>kodini</b> (masalan: <code>1</code>) yoki <b>nomini</b> yozib yuboring.\n"
-            "• Taklif havolangiz orqali do'stlaringizni taklif qiling.\n"
-            "• Savollar bo'lsa, adminga murojaat qiling.",
+            "• Taklif havolangiz orqali do'stlaringizni taklif qiling.",
             parse_mode="HTML"
         )
         return
 
-    # Kino qidirish
     movies = get_movies(text)
 
     if not movies:
@@ -385,7 +377,7 @@ async def broadcast_send(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 # =========================================================
-# KINO QO'SHISH VA O'CHIRISH (CONVERSATIONS)
+# KINO QO'SHISH VA O'CHIRISH
 # =========================================================
 
 async def admin_add_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -503,7 +495,6 @@ def main():
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CallbackQueryHandler(check_sub_callback, pattern="^check_subscription$"))
 
-    # Add Movie Handler
     add_movie_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^➕ Kino qo'shish$"), admin_add_start)],
         states={
@@ -520,7 +511,6 @@ def main():
         ],
     )
 
-    # Delete Movie Handler
     delete_movie_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^🗑 Kino o'chirish$"), admin_delete_start)],
         states={
@@ -532,7 +522,6 @@ def main():
         ],
     )
 
-    # Broadcast Handler
     broadcast_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^📢 Xabar tarqatish$"), broadcast_start)],
         states={
