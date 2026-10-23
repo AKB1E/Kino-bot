@@ -23,15 +23,12 @@ from config import BOT_TOKEN, ADMIN_ID, REQUIRED_CHANNELS
 PORT = int(os.getenv("PORT", "10000"))
 RENDER_URL = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
 WEBHOOK_PATH = "/telegram"
-
-# Render'dagi PostgreSQL URL
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     level=logging.INFO,
 )
-
 logger = logging.getLogger(__name__)
 
 # =========================================================
@@ -40,9 +37,10 @@ logger = logging.getLogger(__name__)
 
 ADD_CODE, ADD_NAME, ADD_MEDIA = range(1, 4)
 DELETE_CODE = 4
+BROADCAST_MSG = 5
 
 # =========================================================
-# POSTGRESQL MA'LUMOTLAR BAZASI
+# MA'LUMOTLAR BAZASI
 # =========================================================
 
 def get_db_connection():
@@ -64,6 +62,7 @@ def init_database():
             user_id BIGINT PRIMARY KEY,
             first_name TEXT DEFAULT '',
             username TEXT DEFAULT '',
+            referred_by BIGINT DEFAULT 0,
             joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS movies (
@@ -72,21 +71,22 @@ def init_database():
             name TEXT NOT NULL,
             media_type TEXT NOT NULL,
             file_id TEXT DEFAULT '',
-            caption TEXT DEFAULT ''
+            caption TEXT DEFAULT '',
+            views INT DEFAULT 0
         );
     """)
 
     conn.commit()
     conn.close()
 
-def save_user(user):
+def save_user(user, referrer_id=0):
     conn = get_db_connection()
     cur = conn.cursor()
     cur.execute("""
-        INSERT INTO users (user_id, first_name, username)
-        VALUES (%s, %s, %s)
+        INSERT INTO users (user_id, first_name, username, referred_by)
+        VALUES (%s, %s, %s, %s)
         ON CONFLICT (user_id) DO UPDATE SET first_name = EXCLUDED.first_name, username = EXCLUDED.username;
-    """, (user.id, user.first_name or "", user.username or ""))
+    """, (user.id, user.first_name or "", user.username or "", referrer_id))
     conn.commit()
     conn.close()
 
@@ -94,11 +94,25 @@ def get_movies(query_text):
     conn = get_db_connection()
     cur = conn.cursor()
     
+    # Aniq kod yoki nomining bir qismi bo'yicha qidiruv (Smart Search)
     cur.execute("SELECT * FROM movies WHERE code = %s OR LOWER(name) LIKE %s", 
                 (query_text, f"%{query_text.lower()}%"))
     movies = cur.fetchall()
+    
+    if movies:
+        cur.execute("UPDATE movies SET views = views + 1 WHERE code = %s", (movies[0]['code'],))
+        conn.commit()
+        
     conn.close()
     return movies
+
+def get_top_movies():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT DISTINCT code, name, views FROM movies ORDER BY views DESC LIMIT 10;")
+    top_movies = cur.fetchall()
+    conn.close()
+    return top_movies
 
 def save_movies_to_db(code, name, media_list):
     conn = get_db_connection()
@@ -124,7 +138,15 @@ def delete_movie_from_db(code):
     conn.close()
     return deleted
 
-def get_stats():
+def get_all_user_ids():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT user_id FROM users;")
+    users = cur.fetchall()
+    conn.close()
+    return [u['user_id'] for u in users]
+
+def get_stats(user_id):
     conn = get_db_connection()
     cur = conn.cursor()
     cur.execute("SELECT COUNT(*) FROM users;")
@@ -132,9 +154,12 @@ def get_stats():
 
     cur.execute("SELECT COUNT(DISTINCT code) FROM movies;")
     m_count = cur.fetchone()['count']
-    
+
+    cur.execute("SELECT COUNT(*) FROM users WHERE referred_by = %s;", (user_id,))
+    ref_count = cur.fetchone()['count']
+
     conn.close()
-    return u_count, m_count
+    return u_count, m_count, ref_count
 
 def is_admin(user_id):
     return str(user_id) == str(ADMIN_ID)
@@ -143,11 +168,21 @@ def is_admin(user_id):
 # TUGMALAR
 # =========================================================
 
+def main_user_keyboard():
+    return ReplyKeyboardMarkup(
+        [
+            ["🔥 Top Kinolar", "🔗 Taklif havolasi"],
+            ["📊 Statistika", "❓ Yordam"]
+        ],
+        resize_keyboard=True
+    )
+
 def admin_reply_keyboard():
     return ReplyKeyboardMarkup(
         [
             ["➕ Kino qo'shish", "🗑 Kino o'chirish"],
-            ["📊 Statistika", "❌ Bekor qilish"]
+            ["📢 Xabar tarqatish", "📊 Statistika"],
+            ["❌ Bekor qilish"]
         ],
         resize_keyboard=True
     )
@@ -191,12 +226,19 @@ async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE)
     return True
 
 # =========================================================
-# START VA QIDIRUV
+# START VA ASOSIY MENYU
 # =========================================================
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    save_user(user)
+    referrer_id = 0
+    
+    if context.args and context.args[0].isdigit():
+        possible_ref = int(context.args[0])
+        if possible_ref != user.id:
+            referrer_id = possible_ref
+
+    save_user(user, referrer_id)
 
     if not await check_subscription(update, context):
         return
@@ -209,13 +251,17 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
     else:
         await update.message.reply_text(
-            "🎬 <b>Kino botiga xush kelibsiz!</b>\n\n"
+            f"🎬 <b>Xush kelibsiz, {user.first_name}!</b>\n\n"
             "🔢 Kino <b>kodini</b> yoki <b>nomini</b> yuboring, men sizga kinoni topib beraman.",
             parse_mode="HTML",
-            reply_markup=ReplyKeyboardRemove()
+            reply_markup=main_user_keyboard()
         )
 
-async def movie_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
+# =========================================================
+# MATNLI XABARLAR VA QIDIRUV
+# =========================================================
+
+async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return
 
@@ -227,22 +273,64 @@ async def movie_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     text = update.message.text.strip()
 
+    # Admin knopkalari
     if text == "➕ Kino qo'shish" and is_admin(user.id):
         return
     elif text == "🗑 Kino o'chirish" and is_admin(user.id):
         return
-    elif text == "📊 Statistika" and is_admin(user.id):
-        u_count, m_count = get_stats()
+    elif text == "📢 Xabar tarqatish" and is_admin(user.id):
+        return
+
+    # Foydalanuvchi knopkalari
+    elif text == "📊 Statistika":
+        u_count, m_count, ref_count = get_stats(user.id)
+        msg = (
+            f"📊 <b>BOT STATISTIKASI</b>\n\n"
+            f"👥 Jami foydalanuvchilar: <b>{u_count} ta</b>\n"
+            f"🎬 Bazadagi kinolar: <b>{m_count} ta</b>\n"
+            f"👥 Siz taklif qilgan do'stlar: <b>{ref_count} ta</b>"
+        )
+        await update.message.reply_text(msg, parse_mode="HTML")
+        return
+
+    elif text == "🔗 Taklif havolasi":
+        bot_username = (await context.bot.get_me()).username
+        ref_link = f"https://t.me/{bot_username}?start={user.id}"
         await update.message.reply_text(
-            f"📊 <b>BOT STATISTIKASI</b>\n\n👥 Foydalanuvchilar: <b>{u_count} ta</b>\n🎬 Kinolar: <b>{m_count} ta</b>",
+            f"🔗 <b>Sizning shaxsiy taklif havolangiz:</b>\n\n<code>{ref_link}</code>\n\n"
+            "Ushbu havolani do'stlaringizga yuboring va ularni botga taklif qiling!",
             parse_mode="HTML"
         )
         return
 
+    elif text == "🔥 Top Kinolar":
+        top = get_top_movies()
+        if not top:
+            await update.message.reply_text("❌ Hozircha kinolar mavjud emas.")
+            return
+        
+        msg = "🔥 <b>ENG KOP KO'RILGAN TOP-10 KINOLAR:</b>\n\n"
+        for idx, m in enumerate(top, 1):
+            msg += f"{idx}. <b>{m['name']}</b> — Kod: <code>{m['code']}</code> (👁 {m['views']} marta)\n"
+        
+        await update.message.reply_text(msg, parse_mode="HTML")
+        return
+
+    elif text == "❓ Yordam":
+        await update.message.reply_text(
+            "❓ <b>Botdan foydalanish yordami:</b>\n\n"
+            "• Kinoni topish uchun uning <b>kodini</b> (masalan: <code>1</code>) yoki <b>nomini</b> yozib yuboring.\n"
+            "• Taklif havolangiz orqali do'stlaringizni taklif qiling.\n"
+            "• Savollar bo'lsa, adminga murojaat qiling.",
+            parse_mode="HTML"
+        )
+        return
+
+    # Kino qidirish
     movies = get_movies(text)
 
     if not movies:
-        await update.message.reply_text("❌ <b>Bunday kino topilmadi.</b>", parse_mode="HTML")
+        await update.message.reply_text("❌ <b>Bunday kino topilmadi.</b>\nIltimos, kodni yoki nomni qayta tekshirib yuboring.", parse_mode="HTML")
         return
 
     for m in movies:
@@ -260,7 +348,44 @@ async def movie_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(text=cap, parse_mode="HTML")
 
 # =========================================================
-# MANYBOT USLUBIDAGI KINO QO'SHISH PROCESSOR
+# BROADCAST (ADMIN XABAR TARQATISH)
+# =========================================================
+
+async def broadcast_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        return ConversationHandler.END
+
+    await update.message.reply_text("📢 <b>Barcha foydalanuvchilarga yubormoqchi bo'lgan xabaringizni yuboring:</b>", parse_mode="HTML")
+    return BROADCAST_MSG
+
+async def broadcast_send(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    users = get_all_user_ids()
+    sent, failed = 0, 0
+
+    await update.message.reply_text(f"⏳ {len(users)} ta foydalanuvchiga xabar yuborish boshlandi...")
+
+    for uid in users:
+        try:
+            await context.bot.copy_message(
+                chat_id=uid,
+                from_chat_id=update.message.chat_id,
+                message_id=update.message.message_id
+            )
+            sent += 1
+        except Exception:
+            failed += 1
+
+    await update.message.reply_text(
+        f"✅ <b>Xabar tarqatildi!</b>\n\n"
+        f"🟢 Muvaffaqiyatli: <b>{sent} ta</b>\n"
+        f"🔴 Etib bormadi (bloklagan): <b>{failed} ta</b>",
+        parse_mode="HTML",
+        reply_markup=admin_reply_keyboard()
+    )
+    return ConversationHandler.END
+
+# =========================================================
+# KINO QO'SHISH VA O'CHIRISH (CONVERSATIONS)
 # =========================================================
 
 async def admin_add_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -270,21 +395,17 @@ async def admin_add_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
     context.user_data["temp_media_list"] = []
 
-    await update.message.reply_text(
-        "🔢 <b>Kino kodini yuboring.</b>\n\nMasalan: 1",
-        parse_mode="HTML"
-    )
+    await update.message.reply_text("🔢 <b>Kino kodini yuboring:</b>", parse_mode="HTML")
     return ADD_CODE
 
 async def receive_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
-
     if not code.isdigit():
         await update.message.reply_text("❌ <b>Kod faqat raqam bo'lishi kerak.</b>", parse_mode="HTML")
         return ADD_CODE
 
     context.user_data["temp_code"] = code
-    await update.message.reply_text("🎬 <b>Endi kino nomini yuboring.</b>", parse_mode="HTML")
+    await update.message.reply_text("🎬 <b>Endi kino nomini yuboring:</b>", parse_mode="HTML")
     return ADD_NAME
 
 async def receive_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -294,7 +415,7 @@ async def receive_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         f"🎬 <b>{name}</b>\n\n"
         "Endi xohlaganingizcha video, rasm, fayl yoki matnli xabar yuboring.\n\n"
-        "Tugatgach:\n/tugatish",
+        "Tugatgach:\n/tugatish yozing.",
         parse_mode="HTML"
     )
     return ADD_MEDIA
@@ -318,12 +439,7 @@ async def receive_media(update: Update, context: ContextTypes.DEFAULT_TYPE):
     })
 
     count = len(context.user_data["temp_media_list"])
-
-    await msg.reply_text(
-        f"🎬 <b>Post/Media qo'shildi: {count}</b>\n\n"
-        "Yana yuboring yoki /tugatish yozing.",
-        parse_mode="HTML"
-    )
+    await msg.reply_text(f"🎬 <b>Post/Media qo'shildi: {count}</b>\n\nYana yuboring yoki /tugatish yozing.", parse_mode="HTML")
     return ADD_MEDIA
 
 async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -340,7 +456,7 @@ async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
 
     await update.message.reply_text(
-        f"✅ <b>Kino saqlandi!</b>\n\n"
+        f"✅ <b>Kino muvaffaqiyatli saqlandi!</b>\n\n"
         f"🔢 Kod: {code}\n"
         f"🎬 Nomi: {name}\n"
         f"📦 Biriktirilgan postlar: {count}",
@@ -349,15 +465,11 @@ async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     return ConversationHandler.END
 
-# =========================================================
-# KINO O'CHIRISH VA CANCEL
-# =========================================================
-
 async def admin_delete_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         return ConversationHandler.END
 
-    await update.message.reply_text("🗑 <b>O'chiriladigan kino kodini yuboring.</b>", parse_mode="HTML")
+    await update.message.reply_text("🗑 <b>O'chiriladigan kino kodini yuboring:</b>", parse_mode="HTML")
     return DELETE_CODE
 
 async def admin_delete_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -370,14 +482,14 @@ async def admin_delete_confirm(update: Update, context: ContextTypes.DEFAULT_TYP
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
-    await update.message.reply_text("❌ Jarayon bekor qilindi.", reply_markup=admin_reply_keyboard())
+    await update.message.reply_text("❌ Jarayon bekor qilindi.", reply_markup=admin_reply_keyboard() if is_admin(update.effective_user.id) else main_user_keyboard())
     return ConversationHandler.END
 
 async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if await check_subscription(update, context):
         await query.answer("✅ A'zolik tasdiqlandi!")
-        await query.message.edit_text("✅ <b>A’zolik tasdiqlandi!</b>\n\n🔢 Endi kino kodini yuboring.", parse_mode="HTML")
+        await query.message.edit_text("✅ <b>A’zolik tasdiqlandi!</b>\n\n🔢 Endi kino kodini yoki nomini yuboring.", parse_mode="HTML")
 
 # =========================================================
 # MAIN
@@ -391,6 +503,7 @@ def main():
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CallbackQueryHandler(check_sub_callback, pattern="^check_subscription$"))
 
+    # Add Movie Handler
     add_movie_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^➕ Kino qo'shish$"), admin_add_start)],
         states={
@@ -405,10 +518,9 @@ def main():
             CommandHandler("cancel", cancel),
             MessageHandler(filters.Regex("^❌ Bekor qilish$"), cancel)
         ],
-        per_user=True,
-        per_chat=True,
     )
 
+    # Delete Movie Handler
     delete_movie_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^🗑 Kino o'chirish$"), admin_delete_start)],
         states={
@@ -420,10 +532,23 @@ def main():
         ],
     )
 
+    # Broadcast Handler
+    broadcast_handler = ConversationHandler(
+        entry_points=[MessageHandler(filters.Regex("^📢 Xabar tarqatish$"), broadcast_start)],
+        states={
+            BROADCAST_MSG: [MessageHandler(filters.ALL & ~filters.COMMAND, broadcast_send)]
+        },
+        fallbacks=[
+            CommandHandler("cancel", cancel),
+            MessageHandler(filters.Regex("^❌ Bekor qilish$"), cancel)
+        ],
+    )
+
     application.add_handler(add_movie_handler)
     application.add_handler(delete_movie_handler)
+    application.add_handler(broadcast_handler)
 
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, movie_search))
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
     if RENDER_URL:
         webhook_url = f"{RENDER_URL}{WEBHOOK_PATH}"
@@ -439,4 +564,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-        
+    
