@@ -560,7 +560,7 @@ def main():
         ],
     )
 
-        broadcast_handler = ConversationHandler(
+    broadcast_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^📢 Xabar tarqatish$"), broadcast_start)],
         states={
             BROADCAST_MSG: [MessageHandler(filters.ALL & ~filters.COMMAND, broadcast_send)]
