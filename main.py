@@ -99,13 +99,24 @@ def get_movies(query_text):
     cur = conn.cursor()
     
     cur.execute("SELECT * FROM movies WHERE code = %s OR LOWER(name) LIKE %s", 
-                (query_text, f"%{query_text.lower()}%"))
+                (str(query_text).strip(), f"%{query_text.lower().strip()}%"))
     movies = cur.fetchall()
     
     if movies:
         cur.execute("UPDATE movies SET views = views + 1 WHERE code = %s", (movies[0]['code'],))
         conn.commit()
         
+    conn.close()
+    return movies
+
+def get_movie_by_code(code):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM movies WHERE code = %s", (str(code).strip(),))
+    movies = cur.fetchall()
+    if movies:
+        cur.execute("UPDATE movies SET views = views + 1 WHERE code = %s", (str(code).strip(),))
+        conn.commit()
     conn.close()
     return movies
 
@@ -121,13 +132,14 @@ def save_movies_to_db(code, name, media_list):
     conn = get_db_connection()
     cur = conn.cursor()
     
-    cur.execute("DELETE FROM movies WHERE code = %s", (code,))
+    # Eskidan shu kodda bo'lgan har qanday kinoni bazadan qat'iy o'chirib tashlaymiz
+    cur.execute("DELETE FROM movies WHERE code = %s", (str(code).strip(),))
     
     for item in media_list:
         cur.execute("""
             INSERT INTO movies (code, name, media_type, file_id, caption)
             VALUES (%s, %s, %s, %s, %s)
-        """, (code, name, item['type'], item['file_id'], item['caption']))
+        """, (str(code).strip(), name, item['type'], item['file_id'], item['caption']))
     
     conn.commit()
     conn.close()
@@ -135,7 +147,7 @@ def save_movies_to_db(code, name, media_list):
 def delete_movie_from_db(code):
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("DELETE FROM movies WHERE code = %s", (code,))
+    cur.execute("DELETE FROM movies WHERE code = %s", (str(code).strip(),))
     deleted = cur.rowcount > 0
     conn.commit()
     conn.close()
@@ -229,17 +241,39 @@ async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE)
     return True
 
 # =========================================================
-# START VA ASOSIY MENYU
+# START VA DEEP LINKING (KINALARDAN O'TISH)
 # =========================================================
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     referrer_id = 0
     
-    if context.args and context.args[0].isdigit():
-        possible_ref = int(context.args[0])
-        if possible_ref != user.id:
-            referrer_id = possible_ref
+    if context.args:
+        arg = context.args[0]
+        movies = get_movie_by_code(arg)
+        if movies:
+            save_user(user)
+            if not await check_subscription(update, context):
+                return
+            
+            for m in movies:
+                m_type = m['media_type']
+                f_id = m['file_id']
+                cap = m['caption']
+
+                if m_type == 'video':
+                    await update.message.reply_video(video=f_id, caption=cap, parse_mode="HTML")
+                elif m_type == 'photo':
+                    await update.message.reply_photo(photo=f_id, caption=cap, parse_mode="HTML")
+                elif m_type == 'document':
+                    await update.message.reply_document(document=f_id, caption=cap, parse_mode="HTML")
+                elif m_type == 'text':
+                    await update.message.reply_text(text=cap, parse_mode="HTML")
+            return
+        elif arg.isdigit():
+            possible_ref = int(arg)
+            if possible_ref != user.id:
+                referrer_id = possible_ref
 
     save_user(user, referrer_id)
 
@@ -314,7 +348,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(
             "❓ <b>Botdan foydalanish yordami:</b>\n\n"
             "• Kinoni topish uchun uning <b>kodini</b> (masalan: <code>1</code>) yoki <b>nomini</b> yozib yuboring.\n"
-            "• Taklif havolangiz orqali do'stlaringizni taklif qiling.",
+            "• Kanalda kinoni ko'rish tugmasi orqali to'g'ridan-to'g'ri o'ting.",
             parse_mode="HTML"
         )
         return
@@ -384,15 +418,12 @@ async def admin_add_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         return ConversationHandler.END
 
-    # Xotirani butunlay tozalaymiz
+    # Har doim yangi kino qo'shish boshlanganda xotirani batamom tozalaymiz
     context.user_data.clear()
     context.user_data["temp_media_list"] = []
-    context.user_data["temp_code"] = None
-    context.user_data["temp_name"] = None
 
     await update.message.reply_text("🔢 <b>Yangi kino kodini yuboring:</b>", parse_mode="HTML")
     return ADD_CODE
-    
 
 async def receive_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
@@ -410,7 +441,7 @@ async def receive_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text(
         f"🎬 <b>{name}</b>\n\n"
-        "Endi xohlaganingizcha video, rasm, fayl yoki matnli xabar yuboring.\n\n"
+        "Endi ushbu kino uchun video, rasm, fayl yoki post yuboring.\n\n"
         "Tugatgach:\n/tugatish yozing.",
         parse_mode="HTML"
     )
@@ -443,26 +474,16 @@ async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
     name = context.user_data.get("temp_name")
     media_list = context.user_data.get("temp_media_list", [])
 
-    if not media_list:
-        await update.message.reply_text("❌ Hech qanday media yoki matn yuborilmadi.")
+    if not media_list or not code:
+        await update.message.reply_text("❌ Hech qanday media yuborilmadi.")
+        context.user_data.clear()
         return ConversationHandler.END
 
-    def save_movies_to_db(code, name, media_list):
-    conn = get_db_connection()
-    cur = conn.cursor()
+    save_movies_to_db(code, name, media_list)
+    count = len(media_list)
     
-    # Eskidan shu kodda qolib ketgan kinolarni bazadan to'liq o'chirish
-    cur.execute("DELETE FROM movies WHERE code = %s", (str(code),))
-    
-    for item in media_list:
-        cur.execute("""
-            INSERT INTO movies (code, name, media_type, file_id, caption)
-            VALUES (%s, %s, %s, %s, %s)
-        """, (str(code), name, item['type'], item['file_id'], item['caption']))
-    
-    conn.commit()
-    conn.close()
-    
+    # Muhim: Saqlab bo'lingach, keyingi kinoga ta'sir qilmasligi uchun xotira tozalanadi!
+    context.user_data.clear()
 
     await update.message.reply_text(
         f"✅ <b>Kino muvaffaqiyatli saqlandi!</b>\n\n"
@@ -539,7 +560,7 @@ def main():
         ],
     )
 
-    broadcast_handler = ConversationHandler(
+        broadcast_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^📢 Xabar tarqatish$"), broadcast_start)],
         states={
             BROADCAST_MSG: [MessageHandler(filters.ALL & ~filters.COMMAND, broadcast_send)]
@@ -570,4 +591,5 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
+
+   
