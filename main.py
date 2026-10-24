@@ -94,29 +94,18 @@ def save_user(user, referrer_id=0):
     conn.commit()
     conn.close()
 
-def get_movies(query_text):
+# FAQAT KOD BO'YICHA QIDIRISH (Harflar olib tashlandi)
+def get_movies(code):
     conn = get_db_connection()
     cur = conn.cursor()
     
-    cur.execute("SELECT * FROM movies WHERE code = %s OR LOWER(name) LIKE %s", 
-                (str(query_text).strip(), f"%{query_text.lower().strip()}%"))
-    movies = cur.fetchall()
-    
-    if movies:
-        cur.execute("UPDATE movies SET views = views + 1 WHERE code = %s", (movies[0]['code'],))
-        conn.commit()
-        
-    conn.close()
-    return movies
-
-def get_movie_by_code(code):
-    conn = get_db_connection()
-    cur = conn.cursor()
     cur.execute("SELECT * FROM movies WHERE code = %s", (str(code).strip(),))
     movies = cur.fetchall()
+    
     if movies:
         cur.execute("UPDATE movies SET views = views + 1 WHERE code = %s", (str(code).strip(),))
         conn.commit()
+        
     conn.close()
     return movies
 
@@ -132,7 +121,7 @@ def save_movies_to_db(code, name, media_list):
     conn = get_db_connection()
     cur = conn.cursor()
     
-    # Eskidan shu kodda bo'lgan har qanday kinoni bazadan qat'iy o'chirib tashlaymiz
+    # Eski kodli kinolarni tozalab yuborish
     cur.execute("DELETE FROM movies WHERE code = %s", (str(code).strip(),))
     
     for item in media_list:
@@ -241,7 +230,41 @@ async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE)
     return True
 
 # =========================================================
-# START VA DEEP LINKING (KINALARDAN O'TISH)
+# KINOLarni YUBORISH FUNKSIYASI (Ko'rishlar va Bot havolasi bilan)
+# =========================================================
+
+async def send_movies_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE, movies):
+    bot_username = (await context.bot.get_me()).username
+    
+    for m in movies:
+        m_type = m['media_type']
+        f_id = m['file_id']
+        original_caption = m['caption'] or ""
+        views = m['views']
+        name = m['name']
+        code = m['code']
+
+        # Chiroyli qo'shimcha ma'lumotlar
+        extra_info = (
+            f"\n\n🎬 <b>Nomi:</b> {name}\n"
+            f"🔢 <b>Kodi:</b> <code>{code}</code>\n"
+            f"👁 <b>Ko'rildi:</b> {views} marta\n"
+            f"🤖 <b>Botimiz:</b> @{bot_username}"
+        )
+        
+        full_caption = original_caption + extra_info
+
+        if m_type == 'video':
+            await update.message.reply_video(video=f_id, caption=full_caption, parse_mode="HTML")
+        elif m_type == 'photo':
+            await update.message.reply_photo(photo=f_id, caption=full_caption, parse_mode="HTML")
+        elif m_type == 'document':
+            await update.message.reply_document(document=f_id, caption=full_caption, parse_mode="HTML")
+        elif m_type == 'text':
+            await update.message.reply_text(text=full_caption, parse_mode="HTML")
+
+# =========================================================
+# START VA DEEP LINKING
 # =========================================================
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -250,25 +273,12 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     if context.args:
         arg = context.args[0]
-        movies = get_movie_by_code(arg)
+        movies = get_movies(arg)
         if movies:
             save_user(user)
             if not await check_subscription(update, context):
                 return
-            
-            for m in movies:
-                m_type = m['media_type']
-                f_id = m['file_id']
-                cap = m['caption']
-
-                if m_type == 'video':
-                    await update.message.reply_video(video=f_id, caption=cap, parse_mode="HTML")
-                elif m_type == 'photo':
-                    await update.message.reply_photo(photo=f_id, caption=cap, parse_mode="HTML")
-                elif m_type == 'document':
-                    await update.message.reply_document(document=f_id, caption=cap, parse_mode="HTML")
-                elif m_type == 'text':
-                    await update.message.reply_text(text=cap, parse_mode="HTML")
+            await send_movies_to_user(update, context, movies)
             return
         elif arg.isdigit():
             possible_ref = int(arg)
@@ -289,13 +299,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         await update.message.reply_text(
             f"🎬 <b>Xush kelibsiz, {user.first_name}!</b>\n\n"
-            "🔢 Kino <b>kodini</b> yoki <b>nomini</b> yuboring, men sizga kinoni topib beraman.",
+            "🔢 Kino <b>kodini</b> (raqamini) yuboring, men sizga kinoni topib beraman.",
             parse_mode="HTML",
             reply_markup=main_user_keyboard()
         )
 
 # =========================================================
-# MATNLI XABARLAR VA QIDIRUV
+# MATNLI XABARLAR VA KOD ORQALI QIDIRISH
 # =========================================================
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -347,31 +357,20 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif text == "❓ Yordam":
         await update.message.reply_text(
             "❓ <b>Botdan foydalanish yordami:</b>\n\n"
-            "• Kinoni topish uchun uning <b>kodini</b> (masalan: <code>1</code>) yoki <b>nomini</b> yozib yuboring.\n"
-            "• Kanalda kinoni ko'rish tugmasi orqali to'g'ridan-to'g'ri o'ting.",
+            "• Kinoni topish uchun uning <b>kodini</b> (masalan: <code>1</code>) yuboring.\n"
+            "• Taklif havolasi orqali do'stlaringizni taklif qiling.",
             parse_mode="HTML"
         )
         return
 
+    # Faqat kod bo'yicha qidirish amalga oshiriladi
     movies = get_movies(text)
 
     if not movies:
-        await update.message.reply_text("❌ <b>Bunday kino topilmadi.</b>\nIltimos, kodni yoki nomni qayta tekshirib yuboring.", parse_mode="HTML")
+        await update.message.reply_text("❌ <b>Bunday kodli kino topilmadi.</b>\nIltimos, kino kodini to'g'ri yuboring.", parse_mode="HTML")
         return
 
-    for m in movies:
-        m_type = m['media_type']
-        f_id = m['file_id']
-        cap = m['caption']
-
-        if m_type == 'video':
-            await update.message.reply_video(video=f_id, caption=cap, parse_mode="HTML")
-        elif m_type == 'photo':
-            await update.message.reply_photo(photo=f_id, caption=cap, parse_mode="HTML")
-        elif m_type == 'document':
-            await update.message.reply_document(document=f_id, caption=cap, parse_mode="HTML")
-        elif m_type == 'text':
-            await update.message.reply_text(text=cap, parse_mode="HTML")
+    await send_movies_to_user(update, context, movies)
 
 # =========================================================
 # BROADCAST (ADMIN XABAR TARQATISH)
@@ -418,7 +417,6 @@ async def admin_add_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         return ConversationHandler.END
 
-    # Har doim yangi kino qo'shish boshlanganda xotirani batamom tozalaymiz
     context.user_data.clear()
     context.user_data["temp_media_list"] = []
 
@@ -481,8 +479,6 @@ async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     save_movies_to_db(code, name, media_list)
     count = len(media_list)
-    
-    # Muhim: Saqlab bo'lingach, keyingi kinoga ta'sir qilmasligi uchun xotira tozalanadi!
     context.user_data.clear()
 
     await update.message.reply_text(
@@ -519,7 +515,7 @@ async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     query = update.callback_query
     if await check_subscription(update, context):
         await query.answer("✅ A'zolik tasdiqlandi!")
-        await query.message.edit_text("✅ <b>A’zolik tasdiqlandi!</b>\n\n🔢 Endi kino kodini yoki nomini yuboring.", parse_mode="HTML")
+        await query.message.edit_text("✅ <b>A’zolik tasdiqlandi!</b>\n\n🔢 Endi kino kodini yuboring.", parse_mode="HTML")
 
 # =========================================================
 # MAIN
@@ -591,5 +587,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-   
