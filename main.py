@@ -384,11 +384,15 @@ async def admin_add_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         return ConversationHandler.END
 
+    # Xotirani butunlay tozalaymiz
     context.user_data.clear()
     context.user_data["temp_media_list"] = []
+    context.user_data["temp_code"] = None
+    context.user_data["temp_name"] = None
 
-    await update.message.reply_text("🔢 <b>Kino kodini yuboring:</b>", parse_mode="HTML")
+    await update.message.reply_text("🔢 <b>Yangi kino kodini yuboring:</b>", parse_mode="HTML")
     return ADD_CODE
+    
 
 async def receive_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
@@ -443,9 +447,22 @@ async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("❌ Hech qanday media yoki matn yuborilmadi.")
         return ConversationHandler.END
 
-    save_movies_to_db(code, name, media_list)
-    count = len(media_list)
-    context.user_data.clear()
+    def save_movies_to_db(code, name, media_list):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    # Eskidan shu kodda qolib ketgan kinolarni bazadan to'liq o'chirish
+    cur.execute("DELETE FROM movies WHERE code = %s", (str(code),))
+    
+    for item in media_list:
+        cur.execute("""
+            INSERT INTO movies (code, name, media_type, file_id, caption)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (str(code), name, item['type'], item['file_id'], item['caption']))
+    
+    conn.commit()
+    conn.close()
+    
 
     await update.message.reply_text(
         f"✅ <b>Kino muvaffaqiyatli saqlandi!</b>\n\n"
