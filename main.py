@@ -572,7 +572,7 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        query = update.callback_query
+    query = update.callback_query
     if await check_subscription(update, context):
         await query.answer("✅ A'zolik tasdiqlandi!")
         await query.message.edit_text("✅ <b>A’zolik tasdiqlandi!</b>\n\n🔢 Endi kino kodini yuboring.", parse_mode="HTML")
@@ -656,4 +656,3 @@ def main():
 if __name__ == "__main__":
     main()
     
-        
