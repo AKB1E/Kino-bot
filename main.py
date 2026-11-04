@@ -25,6 +25,7 @@ PORT = int(os.getenv("PORT", "10000"))
 RENDER_URL = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
 WEBHOOK_PATH = "/telegram"
 DATABASE_URL = os.getenv("DATABASE_URL")
+CHANNEL_ID = "-1004301793599"
 
 logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
@@ -73,6 +74,8 @@ def init_database():
             media_type TEXT NOT NULL,
             file_id TEXT DEFAULT '',
             caption TEXT DEFAULT '',
+            src_chat BIGINT DEFAULT 0,
+            src_msg BIGINT DEFAULT 0,
             views INT DEFAULT 0
         );
     """)
@@ -80,6 +83,8 @@ def init_database():
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by BIGINT DEFAULT 0;")
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;")
     cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS views INT DEFAULT 0;")
+    cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS src_chat BIGINT DEFAULT 0;")
+    cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS src_msg BIGINT DEFAULT 0;")
 
     conn.commit()
     conn.close()
@@ -125,9 +130,9 @@ def save_movies_to_db(code, name, media_list):
     
     for item in media_list:
         cur.execute("""
-            INSERT INTO movies (code, name, media_type, file_id, caption)
-            VALUES (%s, %s, %s, %s, %s)
-        """, (str(code).strip(), name, item['type'], item['file_id'], item['caption']))
+            INSERT INTO movies (code, name, media_type, file_id, caption, src_chat, src_msg)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, (str(code).strip(), name, item['type'], item['file_id'], item['caption'], item.get('src_chat', 0), item.get('src_msg', 0)))
     
     conn.commit()
     conn.close()
@@ -237,9 +242,12 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     if not message:
         return
 
+    # Faqat o'zingizning kanalingizdan kelgan postlarni o'qiydi (Xavfsizlik)
+    if str(message.chat.id) != str(CHANNEL_ID):
+        return
+
     caption = message.caption or message.text or ""
     
-    # Matn ichidan kodni qidiramiz (masalan: #123 yoki kod: 123)
     match = re.search(r'(?:kod[:\s]*|#)(\d+)', caption, re.IGNORECASE)
     if not match:
         match = re.search(r'\b(\d{1,5})\b', caption)
@@ -264,7 +272,9 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         media_list = [{
             "type": media_type,
             "file_id": file_id,
-            "caption": caption
+            "caption": caption,
+            "src_chat": message.chat.id,
+            "src_msg": message.message_id
         }]
         
         save_movies_to_db(code, name, media_list)
@@ -278,6 +288,20 @@ async def send_movies_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE
     bot_username = (await context.bot.get_me()).username
     
     for m in movies:
+        src_chat = m.get('src_chat')
+        src_msg = m.get('src_msg')
+        
+        if src_chat and src_msg:
+            try:
+                await context.bot.copy_message(
+                    chat_id=update.message.chat_id,
+                    from_chat_id=src_chat,
+                    message_id=src_msg
+                )
+                continue
+            except Exception:
+                pass
+        
         m_type = m['media_type']
         f_id = m['file_id']
         original_caption = m['caption'] or ""
@@ -291,7 +315,6 @@ async def send_movies_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE
             f"👁 <b>Ko'rildi:</b> {views} marta\n"
             f"🤖 <b>Botimiz:</b> @{bot_username}"
         )
-        
         full_caption = original_caption + extra_info
 
         if m_type == 'video':
@@ -304,7 +327,7 @@ async def send_movies_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE
             await update.message.reply_text(text=full_caption, parse_mode="HTML")
 
 # =========================================================
-# START VA DEEP LINKING
+# START VA XABARLAR BILAN ISHLASH
 # =========================================================
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -343,10 +366,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode="HTML",
             reply_markup=main_user_keyboard()
         )
-
-# =========================================================
-# XABARLAR BILAN ISHLASH
-# =========================================================
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
@@ -406,7 +425,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     movies = get_movies(text)
 
     if not movies:
-        await update.message.reply_text("❌ <b>Bunday kodli kino topilmadi.</b>\nIltimos, kino kodini to'g'ri yuboring.", parse_mode="HTML")
+        await update.message.reply_text("❌ <b>Bunday kodli kino topilmadi.</b>", parse_mode="HTML")
         return
 
     await send_movies_to_user(update, context, movies)
@@ -449,7 +468,7 @@ async def broadcast_send(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 # =========================================================
-# KINO QO'SHISH VA O'CHIRISH (Qo'lda boshqarish)
+# QO'LDA KINO QO'SHISH VA O'CHIRISH (Admin panel)
 # =========================================================
 
 async def admin_add_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -499,7 +518,9 @@ async def receive_media(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["temp_media_list"].append({
         "file_id": file_id,
         "type": media_type,
-        "caption": caption
+        "caption": caption,
+        "src_chat": msg.chat.id,
+        "src_msg": msg.message_id
     })
 
     count = len(context.user_data["temp_media_list"])
@@ -551,7 +572,7 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
+        query = update.callback_query
     if await check_subscription(update, context):
         await query.answer("✅ A'zolik tasdiqlandi!")
         await query.message.edit_text("✅ <b>A’zolik tasdiqlandi!</b>\n\n🔢 Endi kino kodini yuboring.", parse_mode="HTML")
@@ -568,9 +589,10 @@ def main():
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CallbackQueryHandler(check_sub_callback, pattern="^check_subscription$"))
 
-    # Kanalga post tashlanganda avtomatik o'qish handler'i
+    # 1. Faqat belgilangan maxfiy kanaldan postlarni o'qish
     application.add_handler(MessageHandler(filters.ChatType.CHANNEL, channel_post_handler))
 
+    # 2. Admin panel orqali qo'lda kino qo'shish
     add_movie_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^➕ Kino qo'shish$"), admin_add_start)],
         states={
@@ -613,6 +635,7 @@ def main():
     application.add_handler(delete_movie_handler)
     application.add_handler(broadcast_handler)
 
+    # 3. Foydalanuvchi xabarlari va kod qidirish
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
     # Render uchun Webhook rejimi
@@ -633,3 +656,4 @@ def main():
 if __name__ == "__main__":
     main()
     
+        
