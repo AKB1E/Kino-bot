@@ -1,61 +1,41 @@
+"""
+Ma'lumotlar ombori.
+
+PostgreSQL (Neon) asosiy saqlash joyi, lekin bot ishlayotganda hamma narsa
+xotirada (kesh) turadi. Shuning uchun baza deyarli uyg'onmaydi va Neon'ning
+bepul soatlari tejaladi:
+
+  - o'qish: faqat xotiradan (bot ishga tushganda bir marta yuklanadi)
+  - ko'rishlar va yangi foydalanuvchilar: xotirada yig'iladi va har
+    FLUSH_MINUTES daqiqada bir marta bazaga yoziladi
+  - admin o'zgarishlari (kino, kanal, sozlama): darhol bazaga yoziladi
+"""
+
 import os
-import io
-import json
-import html
+import random
 import asyncio
 import logging
+from collections import Counter
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import psycopg2
 from psycopg2 import pool as pg_pool
 from psycopg2.extras import RealDictCursor, execute_values
 
-from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.error import Forbidden, RetryAfter, TelegramError
-from telegram.ext import (
-    Application,
-    CommandHandler,
-    MessageHandler,
-    CallbackQueryHandler,
-    ContextTypes,
-    ConversationHandler,
-    filters,
-)
-
-from config import BOT_TOKEN, ADMIN_ID, REQUIRED_CHANNELS
-
-# =========================================================
-# SOZLAMALAR VA LOGGING
-# =========================================================
-
-PORT = int(os.getenv("PORT", "10000"))
-RENDER_URL = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
-WEBHOOK_PATH = "/telegram"
-DATABASE_URL = os.getenv("DATABASE_URL")
-
-logging.basicConfig(
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-    level=logging.INFO,
-)
-# httpx loglarda bot tokenini ochiq yozib yuboradi, shuning uchun o'chiramiz
-logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
-# =========================================================
-# HOLATLAR (CONVERSATION STATES)
-# =========================================================
+DATABASE_URL = os.getenv("DATABASE_URL")
 
-ADD_CODE, ADD_NAME, ADD_MEDIA = range(1, 4)
-DELETE_CODE = 4
-BROADCAST_MSG = 5
-RESTORE_FILE = 6
+MOVIE_COLUMNS = "id, code, name, media_type, file_id, caption, views, src_chat, src_msg"
 
-CANCEL_FILTER = filters.Regex("^❌ Bekor qilish$")
+
+def utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 
 # =========================================================
-# MA'LUMOTLAR BAZASI (PostgreSQL, connection pool)
+# ULANISH (connection pool)
 # =========================================================
 
 _pool = None
@@ -119,6 +99,10 @@ async def adb(fn, *args):
     return await asyncio.to_thread(_with_retry, fn, *args)
 
 
+# =========================================================
+# JADVALLAR
+# =========================================================
+
 def init_database():
     with db() as cur:
         cur.execute("""
@@ -138,128 +122,145 @@ def init_database():
                 caption TEXT DEFAULT '',
                 views INT DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS channels (
+                chat TEXT PRIMARY KEY,
+                added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
             ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by BIGINT DEFAULT 0;
             ALTER TABLE users ADD COLUMN IF NOT EXISTS joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
             ALTER TABLE movies ADD COLUMN IF NOT EXISTS views INT DEFAULT 0;
+            ALTER TABLE movies ADD COLUMN IF NOT EXISTS src_chat BIGINT DEFAULT 0;
+            ALTER TABLE movies ADD COLUMN IF NOT EXISTS src_msg BIGINT DEFAULT 0;
             CREATE INDEX IF NOT EXISTS idx_movies_code ON movies(code);
         """)
 
 
-def _save_user(user_id, first_name, username, referrer_id):
+# =========================================================
+# BAZA FUNKSIYALARI (sinxron, adb() orqali chaqiriladi)
+# =========================================================
+
+def read_all():
+    """Hamma narsani bazadan o'qiydi (bot ishga tushganda va tiklashdan keyin)."""
     with db() as cur:
-        cur.execute("""
-            INSERT INTO users (user_id, first_name, username, referred_by)
-            VALUES (%s, %s, %s, %s)
-            ON CONFLICT (user_id) DO UPDATE
-            SET first_name = EXCLUDED.first_name, username = EXCLUDED.username;
-        """, (user_id, first_name, username, referrer_id))
+        cur.execute(f"SELECT {MOVIE_COLUMNS} FROM movies ORDER BY id")
+        movies = [dict(r) for r in cur.fetchall()]
+
+        users = []
+        cur.execute("SELECT user_id, referred_by, joined_at FROM users")
+        for r in cur:
+            users.append((r["user_id"], r["referred_by"] or 0, r["joined_at"]))
+
+        cur.execute("SELECT chat FROM channels ORDER BY added_at, chat")
+        channels = [r["chat"] for r in cur.fetchall()]
+
+        cur.execute("SELECT key, value FROM settings")
+        settings = {r["key"]: r["value"] for r in cur.fetchall()}
+
+    return {"movies": movies, "users": users, "channels": channels, "settings": settings}
 
 
-async def ensure_user(user, context, referrer_id=0):
-    """Foydalanuvchini saqlaydi. Allaqachon ko'rilgan bo'lsa, bazaga qayta yozmaydi."""
-    seen = context.application.bot_data.setdefault("seen_users", set())
-    if referrer_id == 0 and user.id in seen:
-        return
-    await adb(_save_user, user.id, user.first_name or "", user.username or "", referrer_id)
-    seen.add(user.id)
-
-
-def _get_movies(code):
+def _write_pending(snap):
+    views, users = snap
     with db() as cur:
-        cur.execute("SELECT * FROM movies WHERE code = %s ORDER BY id", (str(code).strip(),))
-        return cur.fetchall()
-
-
-def _add_view(code):
-    """Ko'rishni faqat kinoning birinchi qatoriga yozadi (post soniga bog'liq emas)."""
-    with db() as cur:
-        cur.execute("""
-            UPDATE movies SET views = views + 1
-            WHERE id = (SELECT MIN(id) FROM movies WHERE code = %s)
-            RETURNING views;
-        """, (str(code).strip(),))
-        row = cur.fetchone()
-        return row["views"] if row else 0
-
-
-def _get_top_movies():
-    with db() as cur:
-        cur.execute("""
-            SELECT code, name, views FROM (
-                SELECT DISTINCT ON (code) code, name, views
-                FROM movies ORDER BY code, id
-            ) t
-            ORDER BY views DESC
-            LIMIT 10;
-        """)
-        return cur.fetchall()
-
-
-def _movie_exists(code):
-    with db() as cur:
-        cur.execute("SELECT 1 FROM movies WHERE code = %s LIMIT 1", (str(code).strip(),))
-        return cur.fetchone() is not None
+        if users:
+            execute_values(
+                cur,
+                "INSERT INTO users (user_id, first_name, username, referred_by, joined_at) VALUES %s "
+                "ON CONFLICT (user_id) DO NOTHING",
+                list(users.values()),
+            )
+        for code, delta in views.items():
+            cur.execute("""
+                UPDATE movies SET views = COALESCE(views, 0) + %s
+                WHERE id = (SELECT MIN(id) FROM movies WHERE code = %s)
+            """, (delta, code))
 
 
 def _save_movies(code, name, media_list):
-    code = str(code).strip()
     with db() as cur:
         # Eski kodni almashtirsak, ko'rishlar soni yo'qolmasligi uchun saqlab qo'yamiz
         cur.execute("SELECT views FROM movies WHERE code = %s ORDER BY id LIMIT 1", (code,))
         old = cur.fetchone()
-        old_views = old["views"] if old else 0
+        old_views = (old["views"] or 0) if old else 0
 
         cur.execute("DELETE FROM movies WHERE code = %s", (code,))
         for i, item in enumerate(media_list):
             cur.execute("""
-                INSERT INTO movies (code, name, media_type, file_id, caption, views)
-                VALUES (%s, %s, %s, %s, %s, %s)
-            """, (code, name, item["type"], item["file_id"], item["caption"],
-                  old_views if i == 0 else 0))
+                INSERT INTO movies (code, name, media_type, file_id, caption, views, src_chat, src_msg)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
+                code, name, item["type"], item["file_id"], item["caption"],
+                old_views if i == 0 else 0,
+                int(item.get("src_chat") or 0), int(item.get("src_msg") or 0),
+            ))
+
+        cur.execute(f"SELECT {MOVIE_COLUMNS} FROM movies WHERE code = %s ORDER BY id", (code,))
+        rows = [dict(r) for r in cur.fetchall()]
+    return old_views, rows
 
 
 def _delete_movie(code):
     with db() as cur:
-        cur.execute("DELETE FROM movies WHERE code = %s", (str(code).strip(),))
+        cur.execute("DELETE FROM movies WHERE code = %s", (code,))
         return cur.rowcount > 0
 
 
-def _get_all_user_ids():
+def _write_src(updates):
     with db() as cur:
-        cur.execute("SELECT user_id FROM users;")
-        return [u["user_id"] for u in cur.fetchall()]
+        for row_id, chat, msg in updates:
+            cur.execute(
+                "UPDATE movies SET src_chat = %s, src_msg = %s WHERE id = %s",
+                (chat, msg, row_id),
+            )
 
 
-def _get_stats(user_id):
+def _add_channel(chat):
     with db() as cur:
-        cur.execute("SELECT COUNT(*) FROM users;")
-        u_count = cur.fetchone()["count"]
-        cur.execute("SELECT COUNT(DISTINCT code) FROM movies;")
-        m_count = cur.fetchone()["count"]
-        cur.execute("SELECT COUNT(*) FROM users WHERE referred_by = %s;", (user_id,))
-        ref_count = cur.fetchone()["count"]
-        cur.execute("SELECT COUNT(*) FROM users WHERE joined_at >= CURRENT_DATE;")
-        today_count = cur.fetchone()["count"]
-    return u_count, m_count, ref_count, today_count
+        cur.execute("INSERT INTO channels (chat) VALUES (%s) ON CONFLICT (chat) DO NOTHING", (chat,))
 
 
-def _export_all():
+def _remove_channel(chat):
     with db() as cur:
-        cur.execute("SELECT user_id, first_name, username, referred_by, joined_at FROM users ORDER BY joined_at;")
-        users = cur.fetchall()
-        cur.execute("SELECT code, name, media_type, file_id, caption, views FROM movies ORDER BY id;")
-        movies = cur.fetchall()
+        cur.execute("DELETE FROM channels WHERE chat = %s", (chat,))
+
+
+def _set_setting(key, value):
+    with db() as cur:
+        cur.execute("""
+            INSERT INTO settings (key, value) VALUES (%s, %s)
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+        """, (key, str(value)))
+
+
+def export_all():
+    with db() as cur:
+        cur.execute("SELECT user_id, first_name, username, referred_by, joined_at FROM users ORDER BY joined_at")
+        users = [dict(u) for u in cur.fetchall()]
+        cur.execute("SELECT code, name, media_type, file_id, caption, views, src_chat, src_msg FROM movies ORDER BY id")
+        movies = [dict(m) for m in cur.fetchall()]
+        cur.execute("SELECT chat FROM channels ORDER BY added_at, chat")
+        channels = [r["chat"] for r in cur.fetchall()]
+        cur.execute("SELECT key, value FROM settings")
+        settings = {r["key"]: r["value"] for r in cur.fetchall()}
     return {
-        "version": 1,
-        "exported_at": datetime.utcnow().isoformat(),
-        "users": [dict(u) for u in users],
-        "movies": [dict(m) for m in movies],
+        "version": 2,
+        "exported_at": utcnow().isoformat(),
+        "users": users,
+        "movies": movies,
+        "channels": channels,
+        "settings": settings,
     }
 
 
-def _import_all(data):
+def import_all(data):
     users = data.get("users", [])
     movies = data.get("movies", [])
+    channels = data.get("channels", [])
+    settings = data.get("settings", {})
     skipped_codes = set()
 
     with db() as cur:
@@ -298,662 +299,237 @@ def _import_all(data):
                 m.get("file_id") or "",
                 m.get("caption") or "",
                 int(m.get("views") or 0),
+                int(m.get("src_chat") or 0),
+                int(m.get("src_msg") or 0),
             ))
         if movie_rows:
             execute_values(
                 cur,
-                "INSERT INTO movies (code, name, media_type, file_id, caption, views) VALUES %s",
+                "INSERT INTO movies (code, name, media_type, file_id, caption, views, src_chat, src_msg) VALUES %s",
                 movie_rows,
+            )
+
+        for ch in channels:
+            cur.execute("INSERT INTO channels (chat) VALUES (%s) ON CONFLICT (chat) DO NOTHING", (str(ch),))
+        for k, v in settings.items():
+            cur.execute(
+                "INSERT INTO settings (key, value) VALUES (%s, %s) ON CONFLICT (key) DO NOTHING",
+                (str(k), str(v)),
             )
 
     return len(users), len(movie_rows), len(skipped_codes)
 
 
-def is_admin(user_id):
-    return str(user_id) == str(ADMIN_ID)
-
-
 # =========================================================
-# TUGMALAR
+# XOTIRADAGI OMBOR
 # =========================================================
 
-def main_user_keyboard():
-    return ReplyKeyboardMarkup(
-        [
-            ["🔥 Top Kinolar", "🔗 Taklif havolasi"],
-            ["📊 Statistika", "❓ Yordam"],
-        ],
-        resize_keyboard=True,
-    )
+class Store:
+    def __init__(self):
+        self.movies = {}          # kod -> [qator, qator, ...]
+        self.views = {}           # kod -> ko'rishlar soni
+        self.order = []           # kodlar qo'shilish tartibida
+        self.users = {}           # user_id -> (taklif qilgan, qo'shilgan vaqt)
+        self.ref_count = Counter()
+        self.pending_views = {}   # hali bazaga yozilmagan ko'rishlar
+        self.pending_users = {}   # hali bazaga yozilmagan yangi foydalanuvchilar
+        self.channels = []        # majburiy obuna kanallari
+        self.settings = {}
 
+    # ---------- yuklash ----------
 
-def admin_reply_keyboard():
-    return ReplyKeyboardMarkup(
-        [
-            ["➕ Kino qo'shish", "🗑 Kino o'chirish"],
-            ["📢 Xabar tarqatish", "📊 Statistika"],
-            ["💾 Zaxira nusxa", "♻️ Tiklash"],
-            ["❌ Bekor qilish"],
-        ],
-        resize_keyboard=True,
-    )
+    def apply(self, data):
+        movies, views, order = {}, {}, []
+        for r in data["movies"]:
+            code = r["code"]
+            if code not in movies:
+                movies[code] = []
+                order.append(code)
+                views[code] = int(r.get("views") or 0)
+            movies[code].append(r)
 
+        users, refs = {}, Counter()
+        for uid, ref, joined in data["users"]:
+            users[uid] = (ref or 0, joined)
+            if ref:
+                refs[ref] += 1
 
-# =========================================================
-# MAJBURIY OBUNA
-# =========================================================
+        self.movies, self.views, self.order = movies, views, order
+        self.users, self.ref_count = users, refs
+        self.pending_views, self.pending_users = {}, {}
+        self.channels = list(data["channels"])
+        self.settings = dict(data["settings"])
 
-async def get_not_joined(context: ContextTypes.DEFAULT_TYPE, user_id):
-    not_joined = []
-    for channel in REQUIRED_CHANNELS or []:
-        try:
-            member = await context.bot.get_chat_member(chat_id=channel, user_id=user_id)
-            if member.status in ("left", "kicked"):
-                not_joined.append(channel)
-        except Exception as e:
-            # Odatda bot kanalda admin emas. Foydalanuvchini to'smaymiz, lekin logga yozamiz
-            logger.warning(f"Kanal tekshirish xatosi {channel}: {e}")
-    return not_joined
+    def bootstrap_channels(self, config_channels):
+        """Birinchi ishga tushishda config.py dagi kanallarni bazaga ko'chiradi (bir marta)."""
+        if self.settings.get("channels_seeded") == "1":
+            return
+        for ch in config_channels or []:
+            ch = str(ch)
+            if ch not in self.channels:
+                _with_retry(_add_channel, ch)
+                self.channels.append(ch)
+        _with_retry(_set_setting, "channels_seeded", "1")
+        self.settings["channels_seeded"] = "1"
 
+    # ---------- kinolar (faqat xotira) ----------
 
-async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user = update.effective_user
-    if not REQUIRED_CHANNELS or is_admin(user.id):
+    def get_movies(self, code):
+        return self.movies.get(str(code).strip(), [])
+
+    def has_movie(self, code):
+        return str(code).strip() in self.movies
+
+    def add_view(self, code):
+        code = str(code).strip()
+        if code not in self.movies:
+            return 0
+        self.views[code] = self.views.get(code, 0) + 1
+        self.pending_views[code] = self.pending_views.get(code, 0) + 1
+        return self.views[code]
+
+    def top(self, n=10):
+        items = sorted(self.views.items(), key=lambda kv: kv[1], reverse=True)
+        return [(c, self.movies[c][0]["name"], v) for c, v in items[:n] if c in self.movies]
+
+    def latest(self, n=10):
+        codes = self.order[-n:][::-1]
+        return [(c, self.movies[c][0]["name"], None) for c in codes if c in self.movies]
+
+    def random_code(self):
+        return random.choice(self.order) if self.order else None
+
+    def search(self, query, limit=10):
+        query = (query or "").strip().lower()
+        words = query.split()
+        if len(query) < 2 or not words:
+            return []
+        found = []
+        for code in self.order:
+            name = self.movies[code][0]["name"]
+            low = name.lower()
+            if all(w in low for w in words):
+                found.append((code, name, self.views.get(code, 0)))
+        found.sort(key=lambda x: x[2], reverse=True)
+        return found[:limit]
+
+    # ---------- foydalanuvchilar (faqat xotira, keyin bazaga yoziladi) ----------
+
+    def add_user(self, user, referrer_id=0):
+        uid = user.id
+        if uid in self.users:
+            return False
+        now = utcnow()
+        referrer_id = referrer_id or 0
+        self.users[uid] = (referrer_id, now)
+        if referrer_id:
+            self.ref_count[referrer_id] += 1
+        self.pending_users[uid] = (
+            uid, user.first_name or "", user.username or "", referrer_id, now,
+        )
         return True
 
-    not_joined = await get_not_joined(context, user.id)
-    if not not_joined:
-        return True
+    def stats(self, uid):
+        return {
+            "users": len(self.users),
+            "movies": len(self.movies),
+            "refs": self.ref_count.get(uid, 0),
+        }
 
-    buttons = []
-    for channel in not_joined:
-        clean = str(channel).replace("@", "")
-        buttons.append([InlineKeyboardButton(f"📢 {channel}", url=f"https://t.me/{clean}")])
-    buttons.append([InlineKeyboardButton("✅ Tekshirish", callback_data="check_subscription")])
+    def admin_stats(self):
+        now = utcnow()
+        today = now.date()
+        week_ago = now - timedelta(days=7)
+        today_n = week_n = 0
+        for _ref, joined in self.users.values():
+            if joined:
+                if joined.date() == today:
+                    today_n += 1
+                if joined >= week_ago:
+                    week_n += 1
+        return {
+            "users": len(self.users),
+            "today": today_n,
+            "week": week_n,
+            "movies": len(self.movies),
+            "posts": sum(len(v) for v in self.movies.values()),
+            "views": sum(self.views.values()),
+            "top": self.top(5),
+            "referrers": self.ref_count.most_common(5),
+            "pending": len(self.pending_views) + len(self.pending_users),
+        }
 
-    text = "📢 <b>Botdan foydalanish uchun quyidagi kanallarga a’zo bo‘ling:</b>"
-    await update.effective_message.reply_text(
-        text, parse_mode="HTML", reply_markup=InlineKeyboardMarkup(buttons)
-    )
-    return False
+    # ---------- bazaga yozish (write-behind) ----------
 
+    def take_pending(self):
+        snap = (self.pending_views, self.pending_users)
+        self.pending_views, self.pending_users = {}, {}
+        return snap
 
-async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    user = update.effective_user
+    def restore_pending(self, snap):
+        views, users = snap
+        for code, delta in views.items():
+            self.pending_views[code] = self.pending_views.get(code, 0) + delta
+        for uid, row in users.items():
+            self.pending_users.setdefault(uid, row)
 
-    if not is_admin(user.id):
-        not_joined = await get_not_joined(context, user.id)
-        if not_joined:
-            await query.answer("❌ Hali barcha kanallarga a’zo bo‘lmadingiz.", show_alert=True)
-            return
-
-    await query.answer("✅ A'zolik tasdiqlandi!")
-    await query.message.edit_text(
-        "✅ <b>A’zolik tasdiqlandi!</b>\n\n🔢 Endi kino kodini yuboring.", parse_mode="HTML"
-    )
-
-    # Havola orqali kelgan bo'lsa, kutib turgan kinoni yuboramiz
-    pending = context.user_data.pop("pending_code", None)
-    if pending:
-        movies = await adb(_get_movies, pending)
-        if movies:
-            await send_movies_to_user(update, context, movies)
-
-
-# =========================================================
-# KINOLARNI YUBORISH
-# =========================================================
-
-def build_caption(original, extra, limit):
-    original = original or ""
-    text = html.escape(original)
-    while len(text) + len(extra) > limit and original:
-        cut = max(10, len(text) + len(extra) - limit)
-        original = original[:-cut]
-        text = html.escape(original)
-    return (text + extra).strip()
-
-
-async def send_movies_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE, movies):
-    msg = update.effective_message
-    bot_username = context.bot.username
-
-    code = movies[0]["code"]
-    name = movies[0]["name"]
-    views = await adb(_add_view, code)
-
-    extra = (
-        f"\n\n🎬 <b>Nomi:</b> {html.escape(name)}\n"
-        f"🔢 <b>Kodi:</b> <code>{html.escape(code)}</code>\n"
-        f"👁 <b>Ko'rildi:</b> {views} marta\n"
-        f"🤖 <b>Botimiz:</b> @{bot_username}"
-    )
-
-    for m in movies:
-        m_type = m["media_type"]
-        f_id = m["file_id"]
-        limit = 4096 if m_type == "text" else 1024
-        caption = build_caption(m["caption"], extra, limit)
-
+    async def flush(self):
+        """To'plangan ko'rishlar va yangi foydalanuvchilarni bazaga yozadi."""
+        snap = self.take_pending()
+        if not snap[0] and not snap[1]:
+            return 0
         try:
-            if m_type == "video":
-                await msg.reply_video(video=f_id, caption=caption, parse_mode="HTML")
-            elif m_type == "photo":
-                await msg.reply_photo(photo=f_id, caption=caption, parse_mode="HTML")
-            elif m_type == "document":
-                await msg.reply_document(document=f_id, caption=caption, parse_mode="HTML")
-            elif m_type == "animation":
-                await msg.reply_animation(animation=f_id, caption=caption, parse_mode="HTML")
-            elif m_type == "audio":
-                await msg.reply_audio(audio=f_id, caption=caption, parse_mode="HTML")
-            elif m_type == "text":
-                await msg.reply_text(text=caption, parse_mode="HTML")
-        except TelegramError as e:
-            logger.warning(f"Kino yuborishda xato (kod {code}): {e}")
-
-
-# =========================================================
-# START VA DEEP LINKING
-# =========================================================
-# Yangi havolalar:  ?start=kino_5  (kino)  va  ?start=ref_123  (taklif)
-# Eski havolalar (?start=5) ham ishlaydi: avval kino kodi deb qaraladi.
-
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user = update.effective_user
-    arg = context.args[0] if context.args else ""
-
-    movie_code = None
-    referrer_id = 0
-
-    if arg.startswith("kino_"):
-        movie_code = arg[5:]
-    elif arg.startswith("ref_"):
-        r = arg[4:]
-        if r.isdigit() and int(r) != user.id:
-            referrer_id = int(r)
-    elif arg:
-        if await adb(_movie_exists, arg):
-            movie_code = arg
-        elif arg.isdigit() and int(arg) != user.id:
-            referrer_id = int(arg)
-
-    await ensure_user(user, context, referrer_id)
-
-    if movie_code:
-        movies = await adb(_get_movies, movie_code)
-        if movies:
-            if not await check_subscription(update, context):
-                context.user_data["pending_code"] = movie_code
-                return
-            await send_movies_to_user(update, context, movies)
-            return
-
-    if not await check_subscription(update, context):
-        return
-
-    if is_admin(user.id):
-        await update.message.reply_text(
-            "👑 <b>Admin paneliga xush kelibsiz!</b>",
-            parse_mode="HTML",
-            reply_markup=admin_reply_keyboard(),
-        )
-    else:
-        await update.message.reply_text(
-            f"🎬 <b>Xush kelibsiz, {html.escape(user.first_name or '')}!</b>\n\n"
-            "🔢 Kino <b>kodini</b> (raqamini) yuboring, men sizga kinoni topib beraman.",
-            parse_mode="HTML",
-            reply_markup=main_user_keyboard(),
-        )
-
-
-# =========================================================
-# MATNLI XABARLAR VA KOD ORQALI QIDIRISH
-# =========================================================
-
-async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not update.message or not update.message.text:
-        return
-
-    user = update.effective_user
-    await ensure_user(user, context)
-
-    if not await check_subscription(update, context):
-        return
-
-    text = update.message.text.strip()
-
-    if text == "📊 Statistika":
-        u_count, m_count, ref_count, today_count = await adb(_get_stats, user.id)
-        msg = (
-            f"📊 <b>BOT STATISTIKASI</b>\n\n"
-            f"👥 Jami foydalanuvchilar: <b>{u_count} ta</b>\n"
-            f"🎬 Bazadagi kinolar: <b>{m_count} ta</b>\n"
-            f"👥 Siz taklif qilgan do'stlar: <b>{ref_count} ta</b>"
-        )
-        if is_admin(user.id):
-            msg += f"\n🆕 Bugun qo'shilganlar: <b>{today_count} ta</b>"
-        await update.message.reply_text(msg, parse_mode="HTML")
-        return
-
-    elif text == "🔗 Taklif havolasi":
-        ref_link = f"https://t.me/{context.bot.username}?start=ref_{user.id}"
-        await update.message.reply_text(
-            f"🔗 <b>Sizning shaxsiy taklif havolangiz:</b>\n\n<code>{ref_link}</code>\n\n"
-            "Ushbu havolani do'stlaringizga yuboring va ularni botga taklif qiling!",
-            parse_mode="HTML",
-        )
-        return
-
-    elif text == "🔥 Top Kinolar":
-        top = await adb(_get_top_movies)
-        if not top:
-            await update.message.reply_text("❌ Hozircha kinolar mavjud emas.")
-            return
-
-        msg = "🔥 <b>ENG KO'P KO'RILGAN TOP-10 KINOLAR:</b>\n\n"
-        for idx, m in enumerate(top, 1):
-            msg += (
-                f"{idx}. <b>{html.escape(m['name'])}</b> — Kod: "
-                f"<code>{html.escape(m['code'])}</code> (👁 {m['views']} marta)\n"
-            )
-        await update.message.reply_text(msg, parse_mode="HTML")
-        return
-
-    elif text == "❓ Yordam":
-        await update.message.reply_text(
-            "❓ <b>Botdan foydalanish yordami:</b>\n\n"
-            "• Kinoni topish uchun uning <b>kodini</b> (masalan: <code>1</code>) yuboring.\n"
-            "• Taklif havolasi orqali do'stlaringizni taklif qiling.",
-            parse_mode="HTML",
-        )
-        return
-
-    movies = await adb(_get_movies, text)
-    if not movies:
-        await update.message.reply_text(
-            "❌ <b>Bunday kodli kino topilmadi.</b>\nIltimos, kino kodini to'g'ri yuboring.",
-            parse_mode="HTML",
-        )
-        return
-
-    await send_movies_to_user(update, context, movies)
-
-
-# =========================================================
-# BROADCAST (ADMIN XABAR TARQATISH) - fonda ishlaydi
-# =========================================================
-
-async def broadcast_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin(update.effective_user.id):
-        return ConversationHandler.END
-
-        await update.message.reply_text(
-        "📢 <b>Barcha foydalanuvchilarga yubormoqchi bo'lgan xabaringizni yuboring:</b>",
-        parse_mode="HTML",
-    )
-    return BROADCAST_MSG
-
-
-async def run_broadcast(bot, admin_chat_id, src_chat_id, src_msg_id):
-    users = await adb(_get_all_user_ids)
-    sent, failed = 0, 0
-
-    for uid in users:
-        for attempt in range(2):
-            try:
-                await bot.copy_message(chat_id=uid, from_chat_id=src_chat_id, message_id=src_msg_id)
-                sent += 1
-                break
-            except RetryAfter as e:
-                wait = e.retry_after
-                wait = wait.total_seconds() if hasattr(wait, "total_seconds") else wait
-                await asyncio.sleep(wait + 1)
-                if attempt == 1:
-                    failed += 1
-            except Forbidden:
-                failed += 1
-                break
-            except TelegramError:
-                failed += 1
-                break
-        await asyncio.sleep(0.05)  # Telegram limiti: soniyasiga ~30 ta xabar
-
-    await bot.send_message(
-        chat_id=admin_chat_id,
-        text=(
-            f"✅ <b>Xabar tarqatildi!</b>\n\n"
-            f"🟢 Muvaffaqiyatli: <b>{sent} ta</b>\n"
-            f"🔴 Etib bormadi (bloklagan): <b>{failed} ta</b>"
-        ),
-        parse_mode="HTML",
-        reply_markup=admin_reply_keyboard(),
-    )
-
-
-async def broadcast_send(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = update.message
-    context.application.create_task(
-        run_broadcast(context.bot, msg.chat_id, msg.chat_id, msg.message_id)
-    )
-    await msg.reply_text(
-        "⏳ Xabar tarqatish fonda boshlandi. Tugagach, natijani yuboraman.",
-        reply_markup=admin_reply_keyboard(),
-    )
-    return ConversationHandler.END
-
-
-# =========================================================
-# KINO QO'SHISH VA O'CHIRISH
-# =========================================================
-
-async def admin_add_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin(update.effective_user.id):
-        return ConversationHandler.END
-
-    context.user_data.clear()
-    context.user_data["temp_media_list"] = []
-
-    await update.message.reply_text("🔢 <b>Yangi kino kodini yuboring:</b>", parse_mode="HTML")
-    return ADD_CODE
-
-
-async def receive_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    code = update.message.text.strip()
-    if not code.isdigit():
-        await update.message.reply_text("❌ <b>Kod faqat raqam bo'lishi kerak.</b>", parse_mode="HTML")
-        return ADD_CODE
-
-    context.user_data["temp_code"] = code
-
-    warn = ""
-    if await adb(_movie_exists, code):
-        warn = ("\n\n⚠️ <b>Diqqat:</b> bu kod band. Davom etsangiz, eski kino "
-                "yangisi bilan almashtiriladi (ko'rishlar soni saqlanadi).")
-
-    await update.message.reply_text(
-        "🎬 <b>Endi kino nomini yuboring:</b>" + warn, parse_mode="HTML"
-    )
-    return ADD_NAME
-
-
-async def receive_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    name = update.message.text.strip()
-    context.user_data["temp_name"] = name
-
-    await update.message.reply_text(
-        f"🎬 <b>{html.escape(name)}</b>\n\n"
-        "Endi ushbu kino uchun video, rasm, fayl yoki post yuboring.\n\n"
-        "Tugatgach:\n/tugatish yozing.",
-        parse_mode="HTML",
-    )
-    return ADD_MEDIA
-
-
-async def receive_media(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = update.message
-    caption = msg.caption or ""
-
-    if msg.video:
-        file_id, media_type = msg.video.file_id, "video"
-    elif msg.photo:
-        file_id, media_type = msg.photo[-1].file_id, "photo"
-    elif msg.document:
-        file_id, media_type = msg.document.file_id, "document"
-    elif msg.animation:
-        file_id, media_type = msg.animation.file_id, "animation"
-    elif msg.audio:
-        file_id, media_type = msg.audio.file_id, "audio"
-    elif msg.text:
-        file_id, media_type, caption = "", "text", msg.text
-    else:
-        await msg.reply_text("❌ Bu turdagi xabar qo'llab-quvvatlanmaydi. Video, rasm, fayl yoki matn yuboring.")
-        return ADD_MEDIA
-
-    media_list = context.user_data.setdefault("temp_media_list", [])
-    media_list.append({"file_id": file_id, "type": media_type, "caption": caption})
-
-    await msg.reply_text(
-        f"🎬 <b>Post/Media qo'shildi: {len(media_list)}</b>\n\nYana yuboring yoki /tugatish yozing.",
-        parse_mode="HTML",
-    )
-    return ADD_MEDIA
-
-
-async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    code = context.user_data.get("temp_code")
-    name = context.user_data.get("temp_name")
-    media_list = context.user_data.get("temp_media_list", [])
-
-    if not media_list or not code:
-        await update.message.reply_text("❌ Hech qanday media yuborilmadi.", reply_markup=admin_reply_keyboard())
-        context.user_data.clear()
-        return ConversationHandler.END
-
-    await adb(_save_movies, code, name, media_list)
-    count = len(media_list)
-    context.user_data.clear()
-
-    await update.message.reply_text(
-        f"✅ <b>Kino muvaffaqiyatli saqlandi!</b>\n\n"
-        f"🔢 Kod: {html.escape(code)}\n"
-        f"🎬 Nomi: {html.escape(name)}\n"
-        f"📦 Biriktirilgan postlar: {count}",
-        parse_mode="HTML",
-        reply_markup=admin_reply_keyboard(),
-    )
-    return ConversationHandler.END
-
-
-async def admin_delete_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin(update.effective_user.id):
-        return ConversationHandler.END
-
-    await update.message.reply_text("🗑 <b>O'chiriladigan kino kodini yuboring:</b>", parse_mode="HTML")
-    return DELETE_CODE
-
-
-async def admin_delete_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    code = update.message.text.strip()
-    if await adb(_delete_movie, code):
-        await update.message.reply_text(
-            f"✅ <code>{html.escape(code)}</code> kodli kino bazadan o'chirildi!",
-            parse_mode="HTML",
-            reply_markup=admin_reply_keyboard(),
-        )
-    else:
-        await update.message.reply_text("❌ Bunday kodli kino topilmadi.", reply_markup=admin_reply_keyboard())
-    return ConversationHandler.END
-
-
-async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    context.user_data.clear()
-    await update.message.reply_text(
-        "❌ Jarayon bekor qilindi.",
-        reply_markup=admin_reply_keyboard() if is_admin(update.effective_user.id) else main_user_keyboard(),
-    )
-    return ConversationHandler.END
-
-
-# =========================================================
-# ZAXIRA NUSXA (BACKUP) VA TIKLASH (RESTORE)
-# =========================================================
-
-async def backup_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin(update.effective_user.id):
-        return
-
-    await update.message.reply_text("⏳ Zaxira nusxa tayyorlanmoqda...")
-    data = await adb(_export_all)
-    raw = json.dumps(data, ensure_ascii=False, indent=1, default=str).encode("utf-8")
-
-    filename = f"kino_backup_{datetime.utcnow().strftime('%Y%m%d_%H%M')}.json"
-    await update.message.reply_document(
-        document=io.BytesIO(raw),
-        filename=filename,
-        caption=(
-            f"💾 Zaxira nusxa tayyor.\n"
-            f"👥 Foydalanuvchilar: {len(data['users'])}\n"
-            f"🎬 Kino postlari: {len(data['movies'])}\n\n"
-            "Faylni xavfsiz joyda saqlang."
-        ),
-    )
-
-
-async def restore_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin(update.effective_user.id):
-        return ConversationHandler.END
-
-    await update.message.reply_text(
-        "♻️ <b>Zaxira faylini (.json) yuboring.</b>\n\n"
-        "Bazada allaqachon bor kodlar va foydalanuvchilar o'tkazib yuboriladi.\n"
-        "Bekor qilish uchun ❌ Bekor qilish tugmasini bosing.",
-        parse_mode="HTML",
-    )
-    return RESTORE_FILE
-
-
-async def restore_receive(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    doc = update.message.document
-    if doc.file_size and doc.file_size > 20 * 1024 * 1024:
-        await update.message.reply_text("❌ Fayl juda katta (20 MB dan oshmasligi kerak).")
-        return RESTORE_FILE
-
-    try:
-        tg_file = await doc.get_file()
-        raw = bytes(await tg_file.download_as_bytearray())
-        data = json.loads(raw.decode("utf-8"))
-        if not isinstance(data, dict) or ("users" not in data and "movies" not in data):
-            raise ValueError("Noto'g'ri format")
-    except Exception as e:
-        logger.warning(f"Restore faylini o'qishda xato: {e}")
-        await update.message.reply_text(
-            "❌ Faylni o'qib bo'lmadi. /backup orqali olingan .json faylni yuboring."
-        )
-        return RESTORE_FILE
-
-    try:
-        n_users, n_movies, n_skipped = await adb(_import_all, data)
-    except Exception as e:
-        logger.exception("Restore xatosi")
-        await update.message.reply_text(f"❌ Tiklashda xato: {html.escape(str(e))}")
-        return ConversationHandler.END
-
-    await update.message.reply_text(
-        f"✅ <b>Tiklash tugadi!</b>\n\n"
-        f"👥 Fayldagi foydalanuvchilar: {n_users}\n"
-        f"🎬 Qo'shilgan kino postlari: {n_movies}\n"
-        f"⏭ O'tkazib yuborilgan kodlar (bazada bor edi): {n_skipped}",
-        parse_mode="HTML",
-        reply_markup=admin_reply_keyboard(),
-    )
-    return ConversationHandler.END
-
-
-async def restore_wrong(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("❌ Iltimos, .json zaxira faylini yuboring yoki ❌ Bekor qilish ni bosing.")
-    return RESTORE_FILE
-
-
-# =========================================================
-# XATOLARNI USHLASH
-# =========================================================
-
-async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
-    logger.error("Kutilmagan xato:", exc_info=context.error)
-    try:
-        await context.bot.send_message(
-            chat_id=int(ADMIN_ID),
-            text=f"⚠️ Botda xato: {html.escape(str(context.error))[:500]}",
-            parse_mode="HTML",
-        )
-    except Exception:
-        pass
-
-
-# =========================================================
-# MAIN
-# =========================================================
-
-def main():
-    init_database()
-
-    application = Application.builder().token(BOT_TOKEN).build()
-
-    application.add_handler(CommandHandler("start", start))
-    application.add_handler(CallbackQueryHandler(check_sub_callback, pattern="^check_subscription$"))
-
-    text_no_cancel = filters.TEXT & ~filters.COMMAND & ~CANCEL_FILTER
-
-    fallbacks = [
-        CommandHandler("cancel", cancel),
-        MessageHandler(CANCEL_FILTER, cancel),
-    ]
-
-    add_movie_handler = ConversationHandler(
-        entry_points=[MessageHandler(filters.Regex("^➕ Kino qo'shish$"), admin_add_start)],
-        states={
-            ADD_CODE: [MessageHandler(text_no_cancel, receive_code)],
-            ADD_NAME: [MessageHandler(text_no_cancel, receive_name)],
-            ADD_MEDIA: [
-                CommandHandler("tugatish", finish_add_movie),
-                MessageHandler(filters.ALL & ~filters.COMMAND & ~CANCEL_FILTER, receive_media),
-            ],
-        },
-        fallbacks=fallbacks,
-    )
-
-    delete_movie_handler = ConversationHandler(
-        entry_points=[MessageHandler(filters.Regex("^🗑 Kino o'chirish$"), admin_delete_start)],
-        states={DELETE_CODE: [MessageHandler(text_no_cancel, admin_delete_confirm)]},
-        fallbacks=fallbacks,
-    )
-
-    broadcast_handler = ConversationHandler(
-        entry_points=[MessageHandler(filters.Regex("^📢 Xabar tarqatish$"), broadcast_start)],
-        states={
-            BROADCAST_MSG: [MessageHandler(filters.ALL & ~filters.COMMAND & ~CANCEL_FILTER, broadcast_send)]
-        },
-        fallbacks=fallbacks,
-    )
-
-    restore_handler = ConversationHandler(
-        entry_points=[
-            CommandHandler("restore", restore_start),
-            MessageHandler(filters.Regex("^♻️ Tiklash$"), restore_start),
-        ],
-        states={
-            RESTORE_FILE: [
-                MessageHandler(filters.Document.ALL, restore_receive),
-                MessageHandler(filters.ALL & ~filters.COMMAND & ~CANCEL_FILTER, restore_wrong),
-            ]
-        },
-        fallbacks=fallbacks,
-    )
-
-    application.add_handler(add_movie_handler)
-    application.add_handler(delete_movie_handler)
-    application.add_handler(broadcast_handler)
-    application.add_handler(restore_handler)
-
-    application.add_handler(CommandHandler("backup", backup_cmd))
-    application.add_handler(MessageHandler(filters.Regex("^💾 Zaxira nusxa$"), backup_cmd))
-
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
-    application.add_error_handler(error_handler)
-
-    if RENDER_URL:
-        webhook_url = f"{RENDER_URL}{WEBHOOK_PATH}"
-        application.run_webhook(
-            listen="0.0.0.0",
-            port=PORT,
-            url_path=WEBHOOK_PATH.lstrip("/"),
-            webhook_url=webhook_url,
-            allowed_updates=Update.ALL_TYPES,
-        )
-    else:
-        application.run_polling(allowed_updates=Update.ALL_TYPES)
-
-
-if __name__ == "__main__":
-    main()
+            await adb(_write_pending, snap)
+        except Exception:
+            self.restore_pending(snap)
+            raise
+        return len(snap[0]) + len(snap[1])
+
+    # ---------- admin o'zgarishlari (darhol bazaga) ----------
+
+    async def save_movies(self, code, name, media_list):
+        code = str(code).strip()
+        await self.flush()
+        old_views, rows = await adb(_save_movies, code, name, media_list)
+        is_new = code not in self.movies
+        self.movies[code] = rows
+        self.views[code] = old_views + self.pending_views.get(code, 0)
+        if is_new:
+            self.order.append(code)
+
+    async def delete_movie(self, code):
+        code = str(code).strip()
+        ok = await adb(_delete_movie, code)
+        if ok:
+            self.movies.pop(code, None)
+            self.views.pop(code, None)
+            self.pending_views.pop(code, None)
+            if code in self.order:
+                self.order.remove(code)
+        return ok
+
+    async def save_src(self, updates):
+        await adb(_write_src, updates)
+
+    async def add_channel(self, chat):
+        await adb(_add_channel, chat)
+        if chat not in self.channels:
+            self.channels.append(chat)
+
+    async def remove_channel(self, chat):
+        await adb(_remove_channel, chat)
+        if chat in self.channels:
+            self.channels.remove(chat)
+
+    async def set_setting(self, key, value):
+        await adb(_set_setting, key, value)
+        self.settings[key] = str(value)
+
+    def storage_chat(self):
+        try:
+            return int(self.settings.get("storage_chat") or 0)
+        except ValueError:
+            return 0
+
+
+store = Store()
