@@ -571,7 +571,7 @@ def main():
     # Kanalga post tashlanganda avtomatik o'qish handler'i
     application.add_handler(MessageHandler(filters.ChatType.CHANNEL, channel_post_handler))
 
-        add_movie_handler = ConversationHandler(
+    add_movie_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^➕ Kino qo'shish$"), admin_add_start)],
         states={
             ADD_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_code)],
@@ -632,3 +632,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
