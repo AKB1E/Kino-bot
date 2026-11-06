@@ -40,12 +40,11 @@ DELETE_CODE = 4
 BROADCAST_MSG = 5
 
 # =========================================================
-# MA'LUMOTLAR BAZASI (Neon / PostgreSQL yoki SQLite)
+# MA'LUMOTLAR BAZASI
 # =========================================================
 
 def get_db_connection():
     if DATABASE_URL:
-        # Neon / PostgreSQL uchun sslmode='require' majburiy
         conn = psycopg2.connect(DATABASE_URL, sslmode='require', cursor_factory=RealDictCursor)
         return conn
     else:
@@ -77,13 +76,12 @@ def init_database():
         );
     """)
     
-    # Agar jadval oldin mavjud bo'lib ustunlar yetishmasa qo'shib ketish
     try:
         cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by BIGINT DEFAULT 0;")
         cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;")
         cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS views INT DEFAULT 0;")
     except Exception:
-        pass # SQLite yoki boshqa baza qo'llab-quvvatlamasa tashlab yuboradi
+        pass
 
     conn.commit()
     conn.close()
@@ -91,7 +89,6 @@ def init_database():
 def save_user(user, referrer_id=0):
     conn = get_db_connection()
     cur = conn.cursor()
-    # PostgreSQL va SQLite uchun mos keluvchi UPSERT
     if DATABASE_URL:
         cur.execute("""
             INSERT INTO users (user_id, first_name, username, referred_by)
@@ -110,7 +107,6 @@ def get_movies(code):
     conn = get_db_connection()
     cur = conn.cursor()
     
-    # Parametr uzatishda bazaga qarab %s yoki ? ishlatish
     placeholder = "%s" if DATABASE_URL else "?"
     cur.execute(f"SELECT * FROM movies WHERE code = {placeholder}", (str(code).strip(),))
     movies = cur.fetchall()
@@ -255,6 +251,41 @@ async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE)
     return True
 
 # =========================================================
+# KANaldan AVTOMATIK KINO O'QISH (CHANNEL POST HANDLER)
+# =========================================================
+
+async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = update.channel_post
+    if not msg or not msg.caption:
+        return
+
+    caption = msg.caption.strip()
+    if "|" in caption:
+        try:
+            parts = caption.split("|", 1)
+            code = parts[0].strip()
+            name_and_desc = parts[1].strip()
+
+            file_id, media_type = "", "text"
+            if msg.video:
+                file_id, media_type = msg.video.file_id, "video"
+            elif msg.photo:
+                file_id, media_type = msg.photo[-1].file_id, "photo"
+            elif msg.document:
+                file_id, media_type = msg.document.file_id, "document"
+
+            media_list = [{
+                "file_id": file_id,
+                "type": media_type,
+                "caption": name_and_desc
+            }]
+
+            save_movies_to_db(code, name_and_desc, media_list)
+            logger.info(f"Kanalga tashlangan kino avtomatik saqlandi: Kod - {code}")
+        except Exception as e:
+            logger.error(f"Kanal postini o'qishda xatolik: {e}")
+
+# =========================================================
 # KINOLarni YUBORISH FUNKSIYASI
 # =========================================================
 
@@ -396,7 +427,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await send_movies_to_user(update, context, movies)
 
 # =========================================================
-# BROADCAST (ADMIN XABAR TARQATISH)
+# BROADCAST
 # =========================================================
 
 async def broadcast_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -433,7 +464,7 @@ async def broadcast_send(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 # =========================================================
-# KINO QO'SHISH VA O'CHIRISH
+# KINO QO'SHISH VA O'CHIRISH (Qo'lda qo'shish)
 # =========================================================
 
 async def admin_add_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -552,6 +583,9 @@ def main():
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CallbackQueryHandler(check_sub_callback, pattern="^check_subscription$"))
 
+    # Kanalga post tashlanganda avtomatik o'qish handler'i
+    application.add_handler(MessageHandler(filters.UpdateType.CHANNEL_POST, channel_post_handler))
+
     add_movie_handler = ConversationHandler(
         entry_points=[MessageHandler(filters.Regex("^➕ Kino qo'shish$"), admin_add_start)],
         states={
@@ -590,25 +624,12 @@ def main():
         ],
     )
 
-    broadcast_handler = ConversationHandler(
-        entry_points=[MessageHandler(filters.Regex("^📢 Xabar tarqatish$"), broadcast_start)],
-        states={
-            BROADCAST_MSG: [MessageHandler(filters.ALL & ~filters.COMMAND, broadcast_send)]
-        },
-        fallbacks=[
-            CommandHandler("cancel", cancel),
-            MessageHandler(filters.Regex("^❌ Bekor qilish$"), cancel)
-        ],
-    )
-
     application.add_handler(add_movie_handler)
     application.add_handler(delete_movie_handler)
     application.add_handler(broadcast_handler)
 
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-    # Konfliktni oldini olish uchun avvalgi webhook/update larni tozalash qo'shildi
-    # Render uchun webhook yoki polling rejimini tanlash
     if RENDER_URL:
         webhook_url = f"{RENDER_URL}{WEBHOOK_PATH}"
         logger.info(f"Webhook rejimida ishga tushmoqda: {webhook_url}")
@@ -625,3 +646,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
