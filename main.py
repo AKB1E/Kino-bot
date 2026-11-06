@@ -73,11 +73,11 @@ async def save_movie(message: types.Message):
         await message.reply("❌ Videoga kod yozilmadi! Masalan: `1 | Kino nomi` formatida izoh yozib yuboring.")
 
 async def main():
-    # Bazani ishga tushirish
+    # Neon bazasini ishga tushirish
     init_db()
     print("🚀 Bot muvaffaqiyatli ishga tushdi va ishlamoqda...")
     
-    # Eski konflikt (webhook xatoligi) chiqmasligi uchun o'chiramiz
+    # Eski konfliktni oldini olish
     await bot.delete_webhook(drop_pending_updates=True)
     await dp.start_polling(bot)
 
