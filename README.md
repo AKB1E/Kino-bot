@@ -1,10 +1,35 @@
-# 🎬 Telegram Kino Bot
+# 🎬 Telegram Kino Bot (Neon PostgreSQL + Render)
 
-Bu bot Telegram orqali kodlar yordamida kinolarni qidirib topish va foydalanuvchilarga yuborish uchun mo'ljallangan. **Aiogram 3** kutubxonasi yordamida yozilgan.
+Bu bot foydalanuvchilarga kino kodlari orqali kinolarni tez va qulay topib berish, majburiy obuna, statistika va taklif havolalarini (ref) boshqarish uchun mo'ljallangan to'liq funksional Telegram bot.
 
-## ⚙️ O'rnatish va Ishga tushirish
+---
 
-1. Kerakli kutubxonalarni o'rnating:
-   ```bash
-   pip install -r requirements.txt
-   
+## ✨ Asosiy Imkoniyatlar
+
+- **🎬 Kino qidirish va yuborish:** Foydalanuvchi kino kodini yuborsa (masalan: `1`), bot videoni uning ko'rishlar soni va bot havolasi bilan birga yuboradi.
+- **⚡️ Kanalni avtomatik o'qish:** Maxsus kanalingizga post tashlaganingizda (izohiga `1 | Kino nomi` yozsangiz), bot uni avtomatik ravishda bazaga qo'shib qo'yadi.
+- **➕ Qo'lda kino qo'shish:** Admin panel orqali ketma-ketlikda kod, nom va medialarni biriktirib saqlash imkoniyati (`/add` yoki tugma orqali).
+- **🗄 Neon PostgreSQL Bazasi:** Ma'lumotlar bulutli PostgreSQL bazasida saqlangani uchun Render serveri qayta boshlanganda ham kinolar o'chib ketmaydi.
+- **📢 Majburiy Obuna:** Botdan foydalanishdan oldin ko'rsatilgan kanallarga a'zo bo'lishni tekshiradi.
+- **👥 Referal tizim va Statistika:** Taklif havolasi orqali do'stlarini chaqirish va umumiy statistikalarni ko'rish.
+- **📢 Xabar tarqatish (Broadcast):** Admin barcha foydalanuvchilarga bir vaqtning o'zida xabar yuborishi mumkin.
+
+---
+
+## 🛠 O'rnatish va Sozlash (Environment Variables)
+
+Render.com (yoki boshqa xosting) panelida quyidagi o'zgaruvchilarni (Environment Variables) kiritish majburiy:
+
+1. `BOT_TOKEN` — BotFather'dan olingan bot tokeni.
+2. `ADMIN_ID` — Sizning Telegramdagi raqamli ID'ingiz.
+3. `DATABASE_URL` — Neon (PostgreSQL) bazasining ulanish havolasi (Connection string).
+4. `REQUIRED_CHANNELS` — Majburiy obuna kanallari (masalan: `@kanal1,@kanal2`).
+
+---
+
+## 📦 Talab qilinadigan kutubxonalar (`requirements.txt`)
+
+```text
+python-telegram-bot>=20.0
+python-dotenv>=1.0.0
+psycopg2-binary>=2.9.0
