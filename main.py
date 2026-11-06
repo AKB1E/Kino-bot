@@ -16,7 +16,7 @@ dp = Dispatcher()
 async def cmd_start(message: types.Message):
     await message.answer(
         f"Assalomu alaykum, **{message.from_user.first_name}**!\n\n"
-        "🎬 Kino ko'rish uchun menga kino kodini yuboring (masalan: `1`, `5` yoki `kino_1`):",
+        "🎬 Kino ko'rish uchun menga kino kodini yuboring (masalan: `1`, `5` yoki boshqa kod):",
         parse_mode="Markdown"
     )
 
@@ -76,6 +76,9 @@ async def main():
     # Bazani ishga tushirish
     init_db()
     print("🚀 Bot muvaffaqiyatli ishga tushdi va ishlamoqda...")
+    
+    # Eski konflikt (webhook xatoligi) chiqmasligi uchun o'chiramiz
+    await bot.delete_webhook(drop_pending_updates=True)
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
