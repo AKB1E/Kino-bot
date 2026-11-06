@@ -1,9 +1,14 @@
 import asyncio
 import logging
+import os
 from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import Command
-from config import BOT_TOKEN, ADMIN_ID
+from dotenv import load_dotenv
 from database import init_db, add_movie, get_movie
+
+load_dotenv()
+BOT_TOKEN = os.getenv("BOT_TOKEN")
+ADMIN_ID = int(os.getenv("ADMIN_ID", 0))
 
 # Loggingni sozlash
 logging.basicConfig(level=logging.INFO)
@@ -73,12 +78,13 @@ async def save_movie(message: types.Message):
         await message.reply("❌ Videoga kod yozilmadi! Masalan: `1 | Kino nomi` formatida izoh yozib yuboring.")
 
 async def main():
+    # Boshqa joyda bot ishlab turgan bo'lsa, eskisini to'xtatib, yangisini ishga tushiramiz
+    await bot.delete_webhook(drop_pending_updates=True)
+    
     # Neon bazasini ishga tushirish
     init_db()
     print("🚀 Bot muvaffaqiyatli ishga tushdi va ishlamoqda...")
     
-    # Eski konfliktni oldini olish
-    await bot.delete_webhook(drop_pending_updates=True)
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
