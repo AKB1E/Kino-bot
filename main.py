@@ -15,8 +15,8 @@ from telegram.ext import (
 from config import BOT_TOKEN, ADMIN_ID
 from database import (
     init_database, save_user, get_movies, get_top_movies,
-    save_movies_to_db, update_movie_caption_in_db, delete_movie_from_db,
-    get_all_user_ids, get_detailed_stats, get_channels_by_type, add_channel_to_db
+    save_movies_to_db, append_movies_to_db, update_movie_caption_in_db, delete_movie_from_db,
+    get_all_user_ids, get_detailed_stats, get_channels_by_type, add_channel_to_db, delete_channel_from_db
 )
 
 PORT = int(os.getenv("PORT", "10000"))
@@ -30,7 +30,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # Conversation States
-ADD_CHANNEL_ID, EDIT_CODE, EDIT_NEW_NAME, DEL_MOVIE_CODE, ADD_CODE, ADD_NAME, ADD_MEDIA = range(7)
+(
+    ADD_CHANNEL_ID, EDIT_CODE, EDIT_NEW_NAME, DEL_MOVIE_CODE, 
+    ADD_CODE, ADD_NAME, ADD_MEDIA, DEL_CHANNEL_ID, 
+    SERIAL_PART_CODE, SERIAL_PART_MEDIA, BROADCAST_MSG
+) = range(11)
 
 def is_admin(user_id):
     return str(user_id) == str(ADMIN_ID)
@@ -50,10 +54,13 @@ def admin_reply_keyboard():
             ["📊 Statistika", "🎬 Kino sozlamalari"],
             ["📡 Kanal sozlamalari", "👑 Admin sozlamalari"],
             ["✉️ Xabar yuborish", "🔔 Bildirishnoma"],
-            ["⚙️ Sozlamalar"]
+            ["💎 Premium obunachilar", "⚙️ Sozlamalar"]
         ],
         resize_keyboard=True
     )
+
+def cancel_keyboard():
+    return ReplyKeyboardMarkup([["❌ Bekor qilish"]], resize_keyboard=True)
 
 async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -225,6 +232,8 @@ async def admin_menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE)
         )
         keyboard = InlineKeyboardMarkup([
             [InlineKeyboardButton("➕ Kino qo'shish", callback_data="movie_add")],
+            [InlineKeyboardButton("➕ Serial qo'shish", callback_data="movie_add")],
+            [InlineKeyboardButton("➕ Serialga qism qo'shish", callback_data="serial_add_part")],
             [InlineKeyboardButton("✏️ Tavsifni tahrirlash", callback_data="movie_edit")],
             [InlineKeyboardButton("🗑 Kontent o'chirish", callback_data="movie_del")],
             [InlineKeyboardButton("📊 Kontent statistika", callback_data="movie_stats")]
@@ -246,8 +255,59 @@ async def admin_menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE)
     elif text == "👑 Admin sozlamalari":
         await update.message.reply_text(f"👑 Asosiy admin ID: <code>{ADMIN_ID}</code>", parse_mode="HTML")
 
+    elif text in ("✉️ Xabar yuborish", "🔔 Bildirishnoma"):
+        context.user_data.clear()
+        await update.message.reply_text(
+            "✉️ Barcha foydalanuvchilarga yubormoqchi bo'lgan xabaringizni (matn, rasm yoki video) yuboring:",
+            reply_markup=cancel_keyboard()
+        )
+        return BROADCAST_MSG
+
+    elif text == "💎 Premium obunachilar":
+        await update.message.reply_text("💎 Premium obunachilar bazasi va boshqaruvi shu yerda joylashadi.", parse_mode="HTML")
+
     elif text == "⚙️ Sozlamalar":
-        await update.message.reply_text("⚙️ Bot sozlamalari to'liq ish holatida.", parse_mode="HTML")
+        total_users, total_movies, _, _, _, _ = get_detailed_stats(user_id)
+        msg = (
+            f"⚙️ <b>BOT SOZLAMALARI VA MA'LUMOT</b>\n\n"
+            f"• Holat: <b>Faol (Online)</b>\n"
+            f"• Ma'lumotlar bazasi: <b>Neon PostgreSQL / SQLite</b>\n"
+            f"• Jami foydalanuvchilar: <b>{total_users} ta</b>\n"
+            f"• Jami kinolar: <b>{total_movies} ta</b>"
+        )
+        await update.message.reply_text(msg, parse_mode="HTML")
+
+async def receive_broadcast_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = update.message
+    user_ids = get_all_user_ids()
+    
+    success = 0
+    failed = 0
+    
+    status_msg = await msg.reply_text("⏳ Xabar yuborilmoqda...", reply_markup=admin_reply_keyboard())
+    
+    for uid in user_ids:
+        try:
+            if msg.video:
+                await context.bot.send_video(chat_id=uid, video=msg.video.file_id, caption=msg.caption, parse_mode="HTML")
+            elif msg.photo:
+                await context.bot.send_photo(chat_id=uid, photo=msg.photo[-1].file_id, caption=msg.caption, parse_mode="HTML")
+            elif msg.document:
+                await context.bot.send_document(chat_id=uid, document=msg.document.file_id, caption=msg.caption, parse_mode="HTML")
+            else:
+                await context.bot.send_message(chat_id=uid, text=msg.text, parse_mode="HTML")
+            success += 1
+        except Exception:
+            failed += 1
+
+    await status_msg.edit_text(
+        f"✅ <b>Xabar yuborish yakunlandi!</b>\n\n"
+        f"• Muvaffaqiyatli: <b>{success} ta</b>\n"
+        f"• Xatolik (bloklaganlar): <b>{failed} ta</b>",
+        parse_mode="HTML"
+    )
+    context.user_data.clear()
+    return ConversationHandler.END
 
 async def movie_settings_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -257,13 +317,18 @@ async def movie_settings_callback(update: Update, context: ContextTypes.DEFAULT_
     if data == "movie_add":
         context.user_data.clear()
         context.user_data["temp_media_list"] = []
-        await query.message.reply_text("🔢 <b>Yangi kino kodini yuboring:</b>", parse_mode="HTML")
+        await query.message.reply_text("🔢 <b>Yangi kino/serial kodini yuboring:</b>", parse_mode="HTML", reply_markup=cancel_keyboard())
         return ADD_CODE
+    elif data == "serial_add_part":
+        context.user_data.clear()
+        context.user_data["temp_media_list"] = []
+        await query.message.reply_text("🔢 Qism qo'shmoqchi bo'lgan serial yoki kino <b>kodini</b> yuboring:", parse_mode="HTML", reply_markup=cancel_keyboard())
+        return SERIAL_PART_CODE
     elif data == "movie_edit":
-        await query.message.reply_text("✏️ Tahrirlamoqchi bo'lgan kino **kodini** yuboring:", parse_mode="HTML")
+        await query.message.reply_text("✏️ Tahrirlamoqchi bo'lgan kino **kodini** yuboring:", parse_mode="HTML", reply_markup=cancel_keyboard())
         return EDIT_CODE
     elif data == "movie_del":
-        await query.message.reply_text("🗑 O'chirmoqchi bo'lgan kino **kodini** yuboring:", parse_mode="HTML")
+        await query.message.reply_text("🗑 O'chirmoqchi bo'lgan kino **kodini** yuboring:", parse_mode="HTML", reply_markup=cancel_keyboard())
         return DEL_MOVIE_CODE
     elif data == "movie_stats":
         _, total_movies, _, _, _, _ = get_detailed_stats(update.effective_user.id)
@@ -272,10 +337,10 @@ async def movie_settings_callback(update: Update, context: ContextTypes.DEFAULT_
 async def receive_add_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
     if not code.isdigit():
-        await update.message.reply_text("❌ Kod faqat raqam bo'lishi kerak. Qaytadan kiriting:")
+        await update.message.reply_text("❌ Kod faqat raqam bo'lishi kerak. Qaytadan kiriting:", reply_markup=cancel_keyboard())
         return ADD_CODE
     context.user_data["temp_code"] = code
-    await update.message.reply_text("🎬 <b>Kino nomini yuboring:</b>", parse_mode="HTML")
+    await update.message.reply_text("🎬 <b>Kino yoki serial nomini yuboring:</b>", parse_mode="HTML", reply_markup=cancel_keyboard())
     return ADD_NAME
 
 async def receive_add_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -284,8 +349,9 @@ async def receive_add_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         f"🎬 <b>{name}</b>\n\n"
         "Endi ushbu kino uchun video, rasm yoki fayl yuboring.\n"
-        "Tugatgach /tugatish deb yozing.",
-        parse_mode="HTML"
+        "Tugatgach /tugatish deb yozing yoki pastdagi tugmani bosing.",
+        parse_mode="HTML",
+        reply_markup=ReplyKeyboardMarkup([["✅ Tugatish", "❌ Bekor qilish"]], resize_keyboard=True)
     )
     return ADD_MEDIA
 
@@ -308,7 +374,7 @@ async def receive_add_media(update: Update, context: ContextTypes.DEFAULT_TYPE):
     })
 
     count = len(context.user_data["temp_media_list"])
-    await msg.reply_text(f"📦 Media qo'shildi: {count} ta.\nYana yuboring yoki /tugatish yozing.")
+    await msg.reply_text(f"📦 Media qo'shildi: {count} ta.\nYana yuboring yoki '✅ Tugatish' ni bosing.")
     return ADD_MEDIA
 
 async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -317,23 +383,80 @@ async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
     media_list = context.user_data.get("temp_media_list", [])
 
     if not media_list or not code:
-        await update.message.reply_text("❌ Hech qanday media yuborilmadi.")
+        await update.message.reply_text("❌ Hech qanday media yuborilmadi.", reply_markup=admin_reply_keyboard())
         context.user_data.clear()
         return ConversationHandler.END
 
     save_movies_to_db(code, name, media_list)
     context.user_data.clear()
-    await update.message.reply_text(f"✅ <code>{code}</code> kodli kino muvaffaqiyatli saqlandi!", parse_mode="HTML", reply_markup=admin_reply_keyboard())
+    await update.message.reply_text(f"✅ <code>{code}</code> kodli kino/serial muvaffaqiyatli saqlandi!", parse_mode="HTML", reply_markup=admin_reply_keyboard())
+    return ConversationHandler.END
+
+async def receive_serial_part_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    code = update.message.text.strip()
+    movies = get_movies(code)
+    if not movies:
+        await update.message.reply_text("❌ Bunday kodli kino/serial topilmadi. Qaytadan kodni kiriting:", reply_markup=cancel_keyboard())
+        return SERIAL_PART_CODE
+    
+    context.user_data["serial_code"] = code
+    context.user_data["serial_name"] = movies[0]['name']
+    context.user_data["temp_media_list"] = []
+    
+    await update.message.reply_text(
+        f"🎬 Topildi: <b>{movies[0]['name']}</b>\n\n"
+        "Ushbu serialga qo'shmoqchi bo'lgan yangi qismni (video/fayl) yuboring.\n"
+        "Tugatgach '✅ Tugatish' ni bosing.",
+        parse_mode="HTML",
+        reply_markup=ReplyKeyboardMarkup([["✅ Tugatish", "❌ Bekor qilish"]], resize_keyboard=True)
+    )
+    return SERIAL_PART_MEDIA
+
+async def receive_serial_part_media(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = update.message
+    file_id, media_type = "", "text"
+    caption = msg.caption or msg.text or ""
+
+    if msg.video:
+        file_id, media_type = msg.video.file_id, "video"
+    elif msg.photo:
+        file_id, media_type = msg.photo[-1].file_id, "photo"
+    elif msg.document:
+        file_id, media_type = msg.document.file_id, "document"
+
+    context.user_data["temp_media_list"].append({
+        "file_id": file_id,
+        "type": media_type,
+        "caption": caption
+    })
+
+    count = len(context.user_data["temp_media_list"])
+    await msg.reply_text(f"📦 Qism qo'shildi: {count} ta.\nYana qism yuboring yoki '✅ Tugatish' ni bosing.")
+    return SERIAL_PART_MEDIA
+
+async def finish_serial_part(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    code = context.user_data.get("serial_code")
+    name = context.user_data.get("serial_name")
+    media_list = context.user_data.get("temp_media_list", [])
+
+    if not media_list or not code:
+        await update.message.reply_text("❌ Hech qanday media qo'shilmadi.", reply_markup=admin_reply_keyboard())
+        context.user_data.clear()
+        return ConversationHandler.END
+
+    append_movies_to_db(code, name, media_list)
+    context.user_data.clear()
+    await update.message.reply_text(f"✅ <code>{code}</code> kodli serialga yangi qismlar qo'shildi!", parse_mode="HTML", reply_markup=admin_reply_keyboard())
     return ConversationHandler.END
 
 async def receive_edit_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
     movies = get_movies(code)
     if not movies:
-        await update.message.reply_text("❌ Bunday kodli kino topilmadi.")
+        await update.message.reply_text("❌ Bunday kodli kino topilmadi.", reply_markup=cancel_keyboard())
         return EDIT_CODE
     context.user_data["edit_code"] = code
-    await update.message.reply_text(f"🎬 <code>{code}</code> uchun yangi nomni yuboring:", parse_mode="HTML")
+    await update.message.reply_text(f"🎬 <code>{code}</code> uchun yangi nomni yuboring:", parse_mode="HTML", reply_markup=cancel_keyboard())
     return EDIT_NEW_NAME
 
 async def receive_new_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -348,6 +471,7 @@ async def receive_delete_code(update: Update, context: ContextTypes.DEFAULT_TYPE
     code = update.message.text.strip()
     delete_movie_from_db(code)
     await update.message.reply_text(f"✅ <code>{code}</code> o'chirildi!", parse_mode="HTML", reply_markup=admin_reply_keyboard())
+    context.user_data.clear()
     return ConversationHandler.END
 
 async def channel_settings_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -374,6 +498,8 @@ async def channel_settings_callback(update: Update, context: ContextTypes.DEFAUL
 
         keyboard = InlineKeyboardMarkup([
             [InlineKeyboardButton("➕ Kanal qo'shish", callback_data=f"addch_{ch_type}")],
+            [InlineKeyboardButton("🗑 Kanal o'chirish", callback_data=f"delch_{ch_type}")],
+            [InlineKeyboardButton("📊 Kanal statistika", callback_data=f"statch_{ch_type}")],
             [InlineKeyboardButton("🔙 Orqaga", callback_data="back_to_channels")]
         ])
         await query.message.edit_text(msg, parse_mode="HTML", reply_markup=keyboard)
@@ -392,9 +518,37 @@ async def channel_settings_callback(update: Update, context: ContextTypes.DEFAUL
         context.user_data["target_channel_type"] = ch_type
         await query.message.reply_text(
             "✍️ Iltimos, kanal ID yoki username raqamini yuboring (masalan: <code>-100123456789</code> yoki <code>@kanal_username</code>):",
-            parse_mode="HTML"
+            parse_mode="HTML",
+            reply_markup=cancel_keyboard()
         )
         return ADD_CHANNEL_ID
+
+    elif data.startswith("delch_"):
+        ch_type = data.split("_")[1]
+        context.user_data["target_channel_type"] = ch_type
+        await query.message.reply_text(
+            "🗑 O'chirmoqchi bo'lgan kanal ID raqamini yuboring (masalan: <code>-100123456789</code>):",
+            parse_mode="HTML",
+            reply_markup=cancel_keyboard()
+        )
+        return DEL_CHANNEL_ID
+
+    elif data.startswith("statch_"):
+        ch_type = data.split("_")[1]
+        channels = get_channels_by_type(ch_type)
+        if not channels:
+            await query.message.reply_text("❌ Bu turdagi kanallar ulanmagan.")
+            return
+        
+        stat_text = "📊 <b>Kanal statistikalari:</b>\n\n"
+        for c in channels:
+            try:
+                count = await context.bot.get_chat_member_count(chat_id=c['channel_id'])
+                stat_text += f"• <b>{c['channel_name']}</b>: {count} ta obunachi\n"
+            except Exception as e:
+                stat_text += f"• <b>{c['channel_name']}</b>: Obunachilarni aniqlab bo'lmadi ({e})\n"
+        
+        await query.message.reply_text(stat_text, parse_mode="HTML")
 
 async def receive_new_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ch_id = update.message.text.strip()
@@ -409,6 +563,18 @@ async def receive_new_channel(update: Update, context: ContextTypes.DEFAULT_TYPE
         await update.message.reply_text(f"❌ Xatolik: Bot kanalga admin qilinganligini va ID to'g'riligini tekshiring.\n{e}", reply_markup=admin_reply_keyboard())
     
     context.user_data.clear()
+    return ConversationHandler.END
+
+async def receive_delete_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    ch_id = update.message.text.strip()
+    delete_channel_from_db(ch_id)
+    await update.message.reply_text(f"✅ <code>{ch_id}</code> ID raqamli kanal bazadan o'chirildi!", parse_mode="HTML", reply_markup=admin_reply_keyboard())
+    context.user_data.clear()
+    return ConversationHandler.END
+
+async def cancel_conversation(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data.clear()
+    await update.message.reply_text("❌ Amal bekor qilindi.", reply_markup=admin_reply_keyboard())
     return ConversationHandler.END
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -477,10 +643,16 @@ def main():
     application = Application.builder().token(BOT_TOKEN).build()
 
     application.add_handler(CommandHandler("start", start))
-    application.add_handler(CallbackQueryHandler(channel_settings_callback, pattern="^(ch_|back_to_channels|addch_|refresh_stats)"))
+    application.add_handler(CallbackQueryHandler(channel_settings_callback, pattern="^(ch_|back_to_channels|addch_|delch_|statch_|refresh_stats)"))
     application.add_handler(CallbackQueryHandler(lambda u, c: u.callback_query.answer(), pattern="^check_subscription$"))
 
-    # 1. 📢 BARCHA CONVERSATION HANDLERLAR BIRINCHI NAVBATDA TURISHI SHART!
+    common_fallbacks = [
+        CommandHandler("cancel", cancel_conversation),
+        MessageHandler(filters.Regex("^❌ Bekor qilish$"), cancel_conversation),
+        CommandHandler("start", start)
+    ]
+
+    # 1. Kino qo'shish va tahrirlash
     movie_conv = ConversationHandler(
         entry_points=[CallbackQueryHandler(movie_settings_callback, pattern="^(movie_add|movie_edit|movie_del|movie_stats)$")],
         states={
@@ -488,38 +660,74 @@ def main():
             ADD_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_add_name)],
             ADD_MEDIA: [
                 CommandHandler("tugatish", finish_add_movie),
+                MessageHandler(filters.Regex("^✅ Tugatish$"), finish_add_movie),
                 MessageHandler(filters.ALL & ~filters.COMMAND, receive_add_media)
             ],
             EDIT_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_edit_code)],
             EDIT_NEW_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_new_name)],
             DEL_MOVIE_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_delete_code)]
         },
-        fallbacks=[
-            CommandHandler("cancel", lambda u, c: ConversationHandler.END),
-            MessageHandler(filters.Regex("^❌ Bekor qilish$"), lambda u, c: ConversationHandler.END)
-        ]
+        fallbacks=common_fallbacks,
+        per_message=False
     )
     application.add_handler(movie_conv)
 
+    # 2. Serialga qism qo'shish
+    serial_conv = ConversationHandler(
+        entry_points=[CallbackQueryHandler(movie_settings_callback, pattern="^serial_add_part$")],
+        states={
+            SERIAL_PART_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_serial_part_code)],
+            SERIAL_PART_MEDIA: [
+                CommandHandler("tugatish", finish_serial_part),
+                MessageHandler(filters.Regex("^✅ Tugatish$"), finish_serial_part),
+                MessageHandler(filters.ALL & ~filters.COMMAND, receive_serial_part_media)
+            ]
+        },
+        fallbacks=common_fallbacks,
+        per_message=False
+    )
+    application.add_handler(serial_conv)
+
+    # 3. Kanal qo'shish
     add_channel_conv = ConversationHandler(
         entry_points=[CallbackQueryHandler(channel_settings_callback, pattern="^addch_")],
         states={
             ADD_CHANNEL_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_new_channel)]
         },
-        fallbacks=[
-            CommandHandler("cancel", lambda u, c: ConversationHandler.END),
-            MessageHandler(filters.Regex("^❌ Bekor qilish$"), lambda u, c: ConversationHandler.END)
-        ]
+        fallbacks=common_fallbacks,
+        per_message=False
     )
     application.add_handler(add_channel_conv)
 
-    # 2. Kanal postlarini avtomatik o'qish handler'i
+    # 4. Kanal o'chirish
+    del_channel_conv = ConversationHandler(
+        entry_points=[CallbackQueryHandler(channel_settings_callback, pattern="^delch_")],
+        states={
+            DEL_CHANNEL_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_delete_channel)]
+        },
+        fallbacks=common_fallbacks,
+        per_message=False
+    )
+    application.add_handler(del_channel_conv)
+
+    # 5. Xabar yuborish / Bildirishnoma
+    broadcast_conv = ConversationHandler(
+        entry_points=[MessageHandler(filters.TEXT & ~filters.COMMAND & filters.Regex("^(✉️ Xabar yuborish|🔔 Bildirishnoma)$"), admin_menu_handler)],
+        states={
+            BROADCAST_MSG: [MessageHandler(filters.ALL & ~filters.COMMAND, receive_broadcast_message)]
+        },
+        fallbacks=common_fallbacks,
+        per_message=False
+    )
+    application.add_handler(broadcast_conv)
+
+    # 6. Kanal postlarini avtomatik o'qish
     application.add_handler(MessageHandler(filters.UpdateType.CHANNEL_POST, channel_post_handler))
 
-    # 3. Admin klaviatura menyulari
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & filters.Regex("^(📊 Statistika|🎬 Kino sozlamalari|📡 Kanal sozlamalari|👑 Admin sozlamalari|⚙️ Sozlamalar)$"), admin_menu_handler))
+    # 7. Admin menyu tugmalari
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & filters.Regex("^(📊 Statistika|🎬 Kino sozlamalari|📡 Kanal sozlamalari|👑 Admin sozlamalari|💎 Premium obunachilar|⚙️ Sozlamalar)$"), admin_menu_handler))
     
-    # 4. Eng oxirida oddiy foydalanuvchi kino qidirishi uchun yozilgan handler
+    # 8. Oddiy foydalanuvchi kino qidiruvi
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
     if RENDER_URL:
@@ -536,4 +744,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
+        
