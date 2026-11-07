@@ -249,7 +249,6 @@ async def admin_menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE)
     elif text == "⚙️ Sozlamalar":
         await update.message.reply_text("⚙️ Bot sozlamalari to'liq ish holatida.", parse_mode="HTML")
 
-# Kino qo'shish, tahrirlash va o'chirish callbacklari
 async def movie_settings_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     data = query.data
@@ -397,6 +396,21 @@ async def channel_settings_callback(update: Update, context: ContextTypes.DEFAUL
         )
         return ADD_CHANNEL_ID
 
+async def receive_new_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    ch_id = update.message.text.strip()
+    ch_type = context.user_data.get("target_channel_type", "sub")
+    
+    try:
+        chat = await context.bot.get_chat(ch_id)
+        ch_name = chat.title or ch_id
+        add_channel_to_db(ch_type, str(ch_id), ch_name)
+        await update.message.reply_text(f"✅ Kanal muvaffaqiyatli qo'shildi: <b>{ch_name}</b>", parse_mode="HTML", reply_markup=admin_reply_keyboard())
+    except Exception as e:
+        await update.message.reply_text(f"❌ Xatolik: Bot kanalga admin qilinganligini va ID to'g'riligini tekshiring.\n{e}", reply_markup=admin_reply_keyboard())
+    
+    context.user_data.clear()
+    return ConversationHandler.END
+
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return
@@ -457,21 +471,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await send_movies_to_user(update, context, movies)
 
-async def receive_new_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    ch_id = update.message.text.strip()
-    ch_type = context.user_data.get("target_channel_type", "sub")
-    
-    try:
-        chat = await context.bot.get_chat(ch_id)
-        ch_name = chat.title or ch_id
-        add_channel_to_db(ch_type, str(ch_id), ch_name)
-        await update.message.reply_text(f"✅ Kanal muvaffaqiyatli qo'shildi: <b>{ch_name}</b>", parse_mode="HTML", reply_markup=admin_reply_keyboard())
-    except Exception as e:
-        await update.message.reply_text(f"❌ Xatolik: Bot kanalga admin qilinganligini va ID to'g'riligini tekshiring.\n{e}", reply_markup=admin_reply_keyboard())
-    
-    context.user_data.clear()
-    return ConversationHandler.END
-
 def main():
     init_database()
 
@@ -481,7 +480,7 @@ def main():
     application.add_handler(CallbackQueryHandler(channel_settings_callback, pattern="^(ch_|back_to_channels|addch_|refresh_stats)"))
     application.add_handler(CallbackQueryHandler(lambda u, c: u.callback_query.answer(), pattern="^check_subscription$"))
 
-    # Kino qo'shish, tahrirlash va o'chirish conversation
+    # 1. 📢 BARCHA CONVERSATION HANDLERLAR BIRINCHI NAVBATDA TURISHI SHART!
     movie_conv = ConversationHandler(
         entry_points=[CallbackQueryHandler(movie_settings_callback, pattern="^(movie_add|movie_edit|movie_del|movie_stats)$")],
         states={
@@ -502,8 +501,6 @@ def main():
     )
     application.add_handler(movie_conv)
 
-    application.add_handler(MessageHandler(filters.UpdateType.CHANNEL_POST, channel_post_handler))
-
     add_channel_conv = ConversationHandler(
         entry_points=[CallbackQueryHandler(channel_settings_callback, pattern="^addch_")],
         states={
@@ -516,7 +513,13 @@ def main():
     )
     application.add_handler(add_channel_conv)
 
+    # 2. Kanal postlarini avtomatik o'qish handler'i
+    application.add_handler(MessageHandler(filters.UpdateType.CHANNEL_POST, channel_post_handler))
+
+    # 3. Admin klaviatura menyulari
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & filters.Regex("^(📊 Statistika|🎬 Kino sozlamalari|📡 Kanal sozlamalari|👑 Admin sozlamalari|⚙️ Sozlamalar)$"), admin_menu_handler))
+    
+    # 4. Eng oxirida oddiy foydalanuvchi kino qidirishi uchun yozilgan handler
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
     if RENDER_URL:
