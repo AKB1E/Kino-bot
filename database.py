@@ -30,14 +30,13 @@ def db():
 
 def init_database():
     with db() as cur:
-        # TIMESTAMPTZ - Render (baza) qayerda bo'lishidan qat'i nazar vaqtni aniq va xatosiz saqlaydi
         cur.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 user_id BIGINT PRIMARY KEY,
                 first_name TEXT DEFAULT '',
                 username TEXT DEFAULT '',
                 referred_by BIGINT DEFAULT 0,
-                joined_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+                joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
         cur.execute("""
@@ -57,10 +56,12 @@ def init_database():
                 id SERIAL PRIMARY KEY,
                 channel_type TEXT NOT NULL,
                 channel_id TEXT NOT NULL,
-                channel_name TEXT DEFAULT '',
-                invite_link TEXT DEFAULT ''
+                channel_name TEXT DEFAULT ''
             )
         """)
+        # Kanalga qo'shilish havolasi (tugma to'g'ri ishlashi uchun)
+        cur.execute("ALTER TABLE channels ADD COLUMN IF NOT EXISTS invite_link TEXT DEFAULT ''")
+        # Zayafka (join request) yuborgan foydalanuvchilar
         cur.execute("""
             CREATE TABLE IF NOT EXISTS join_requests (
                 user_id BIGINT NOT NULL,
@@ -74,14 +75,12 @@ def init_database():
 
 def save_user(user, referrer_id=0):
     with db() as cur:
-        # Username har doim kichik harfda tekshirilishi oson bo'lishi uchun (.lower() shart emas, lekin xavfsiz)
-        u_name = user.username.strip() if user.username else ""
         cur.execute("""
             INSERT INTO users (user_id, first_name, username, referred_by)
             VALUES (%s, %s, %s, %s)
             ON CONFLICT (user_id) DO UPDATE
             SET first_name = EXCLUDED.first_name, username = EXCLUDED.username
-        """, (user.id, user.first_name or "", u_name, referrer_id))
+        """, (user.id, user.first_name or "", user.username or "", referrer_id))
 
 
 def get_all_user_ids():
@@ -91,9 +90,12 @@ def get_all_user_ids():
 
 
 def get_detailed_stats(user_id):
-    # O'zbekiston vaqti bilan ayni dam va kunning boshlanishi
     now_uz = datetime.now(UZ_TZ)
     today_start = now_uz.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def to_db(dt):
+        # joined_at UTC da saqlanadi (naive)
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
 
     with db() as cur:
         cur.execute("""
@@ -104,24 +106,21 @@ def get_detailed_stats(user_id):
                 COUNT(*) FILTER (WHERE joined_at >= %s) AS month,
                 COUNT(*) FILTER (WHERE referred_by = %s) AS refs
             FROM users
-        """, (today_start, now_uz - timedelta(days=7),
-              now_uz - timedelta(days=30)), user_id)
+        """, (to_db(today_start), to_db(now_uz - timedelta(days=7)),
+              to_db(now_uz - timedelta(days=30)), user_id))
         u = cur.fetchone()
 
         cur.execute("SELECT COUNT(DISTINCT code) AS c FROM movies")
-        m = cur.fetchone()
-        
-        total_movies = m["c"] if m else 0
+        total_movies = cur.fetchone()["c"]
 
-    if u:
-        return u["total"], total_movies, u["refs"], u["today"], u["week"], u["month"]
-    return 0, total_movies, 0, 0, 0, 0
+    return u["total"], total_movies, u["refs"], u["today"], u["week"], u["month"]
 
 
 # ---------------------------------------------------------------- MOVIES
 
 def get_movies(code, count_view=True):
-    """Kod bo'yicha barcha qismlarni (tartib bilan) qaytaradi."""
+    """Kod bo'yicha barcha qismlarni (tartib bilan) qaytaradi.
+    count_view=False — admin tekshiruvlari uchun (ko'rishlar soni oshmaydi)."""
     code = str(code).strip()
     with db() as cur:
         if count_view:
@@ -144,8 +143,7 @@ def get_top_movies():
 
 def _current_views(cur, code):
     cur.execute("SELECT COALESCE(MAX(views), 0) AS v FROM movies WHERE code = %s", (code,))
-    row = cur.fetchone()
-    return row["v"] if row else 0
+    return cur.fetchone()["v"]
 
 
 def save_movies_to_db(code, name, media_list):
@@ -158,7 +156,7 @@ def save_movies_to_db(code, name, media_list):
             cur.execute("""
                 INSERT INTO movies (code, name, media_type, file_id, caption, views)
                 VALUES (%s, %s, %s, %s, %s, %s)
-            """, (code, name.strip(), item["type"], item["file_id"], item["caption"], views))
+            """, (code, name, item["type"], item["file_id"], item["caption"], views))
 
 
 def append_movies_to_db(code, name, media_list):
@@ -170,12 +168,12 @@ def append_movies_to_db(code, name, media_list):
             cur.execute("""
                 INSERT INTO movies (code, name, media_type, file_id, caption, views)
                 VALUES (%s, %s, %s, %s, %s, %s)
-            """, (code, name.strip(), item["type"], item["file_id"], item["caption"], views))
+            """, (code, name, item["type"], item["file_id"], item["caption"], views))
 
 
 def update_movie_caption_in_db(code, new_name):
     with db() as cur:
-        cur.execute("UPDATE movies SET name = %s WHERE code = %s", (new_name.strip(), str(code).strip()))
+        cur.execute("UPDATE movies SET name = %s WHERE code = %s", (new_name, str(code).strip()))
         return cur.rowcount > 0
 
 
@@ -194,18 +192,14 @@ def get_channels_by_type(ch_type):
 
 
 def add_channel_to_db(ch_type, ch_id, ch_name="", invite_link=""):
-    # ID va linklarni tozalab, har doim bir xil formatda saqlaymiz
-    ch_id = str(ch_id).strip().lower()
-    ch_name = ch_name.strip() if ch_name else ""
-    invite_link = invite_link.strip() if invite_link else ""
-    
+    ch_id = str(ch_id).strip()
     with db() as cur:
         cur.execute(
-            "SELECT id FROM channels WHERE channel_type = %s AND lower(channel_id) = %s",
+            "SELECT id FROM channels WHERE channel_type = %s AND channel_id = %s",
             (ch_type, ch_id),
         )
         row = cur.fetchone()
-        if row:  # Takroriy qo'shilsa yangilaydi
+        if row:  # takror qo'shilmasin — yangilanadi
             cur.execute(
                 "UPDATE channels SET channel_name = %s, invite_link = %s WHERE id = %s",
                 (ch_name, invite_link, row["id"]),
@@ -229,21 +223,17 @@ def delete_channel_by_id(row_id):
 def add_join_request(user_id, channel_ids):
     with db() as cur:
         for cid in channel_ids:
-            # Kanallar ID-si katta-kichik harf bo'lsa chalkashmaslik uchun lower() qilinadi
-            clean_cid = str(cid).strip().lower()
             cur.execute("""
                 INSERT INTO join_requests (user_id, channel_id) VALUES (%s, %s)
                 ON CONFLICT DO NOTHING
-            """, (user_id, clean_cid))
+            """, (user_id, str(cid)))
 
 
 def has_join_request(user_id, channel_id):
-    # Tekshiruvda ham lower() qo'llaniladi, xatolik ehtimoli nolga tenglashadi
-    clean_cid = str(channel_id).strip().lower()
     with db() as cur:
         cur.execute(
-            "SELECT 1 FROM join_requests WHERE user_id = %s AND lower(channel_id) = %s LIMIT 1",
-            (user_id, clean_cid),
+            "SELECT 1 FROM join_requests WHERE user_id = %s AND lower(channel_id) = lower(%s) LIMIT 1",
+            (user_id, str(channel_id)),
         )
         return cur.fetchone() is not None
         
