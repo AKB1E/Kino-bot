@@ -349,7 +349,7 @@ async def receive_add_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         f"🎬 <b>{name}</b>\n\n"
         "Endi ushbu kino uchun video, rasm yoki fayl yuboring.\n"
-        "Tugatgach /tugatish deb yozing yoki pastdagi tugmani bosing.",
+        "Tugatgach '✅ Tugatish' ni bosing.",
         parse_mode="HTML",
         reply_markup=ReplyKeyboardMarkup([["✅ Tugatish", "❌ Bekor qilish"]], resize_keyboard=True)
     )
@@ -649,34 +649,35 @@ def main():
     common_fallbacks = [
         CommandHandler("cancel", cancel_conversation),
         MessageHandler(filters.Regex("^❌ Bekor qilish$"), cancel_conversation),
-        CommandHandler("start", start)
+        CommandHandler("start", start),
+        MessageHandler(filters.Regex("^(📊 Statistika|🎬 Kino sozlamalari|📡 Kanal sozlamalari|👑 Admin sozlamalari|✉️ Xabar yuborish|🔔 Bildirishnoma|💎 Premium obunachilar|⚙️ Sozlamalar)$"), lambda u, c: (admin_menu_handler(u, c), ConversationHandler.END)[1])
     ]
 
-    # 1. Kino qo'shish va tahrirlash
+    menu_filter = ~filters.Regex("^(📊 Statistika|🎬 Kino sozlamalari|📡 Kanal sozlamalari|👑 Admin sozlamalari|✉️ Xabar yuborish|🔔 Bildirishnoma|💎 Premium obunachilar|⚙️ Sozlamalar|❌ Bekor qilish)$")
+
     movie_conv = ConversationHandler(
         entry_points=[CallbackQueryHandler(movie_settings_callback, pattern="^(movie_add|movie_edit|movie_del|movie_stats)$")],
         states={
-            ADD_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_add_code)],
-            ADD_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_add_name)],
+            ADD_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND & menu_filter, receive_add_code)],
+            ADD_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND & menu_filter, receive_add_name)],
             ADD_MEDIA: [
                 CommandHandler("tugatish", finish_add_movie),
                 MessageHandler(filters.Regex("^✅ Tugatish$"), finish_add_movie),
                 MessageHandler(filters.ALL & ~filters.COMMAND, receive_add_media)
             ],
-            EDIT_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_edit_code)],
-            EDIT_NEW_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_new_name)],
-            DEL_MOVIE_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_delete_code)]
+            EDIT_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND & menu_filter, receive_edit_code)],
+            EDIT_NEW_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND & menu_filter, receive_new_name)],
+            DEL_MOVIE_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND & menu_filter, receive_delete_code)]
         },
         fallbacks=common_fallbacks,
         per_message=False
     )
     application.add_handler(movie_conv)
 
-    # 2. Serialga qism qo'shish
     serial_conv = ConversationHandler(
         entry_points=[CallbackQueryHandler(movie_settings_callback, pattern="^serial_add_part$")],
         states={
-            SERIAL_PART_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_serial_part_code)],
+            SERIAL_PART_CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND & menu_filter, receive_serial_part_code)],
             SERIAL_PART_MEDIA: [
                 CommandHandler("tugatish", finish_serial_part),
                 MessageHandler(filters.Regex("^✅ Tugatish$"), finish_serial_part),
@@ -688,46 +689,42 @@ def main():
     )
     application.add_handler(serial_conv)
 
-    # 3. Kanal qo'shish
     add_channel_conv = ConversationHandler(
         entry_points=[CallbackQueryHandler(channel_settings_callback, pattern="^addch_")],
         states={
-            ADD_CHANNEL_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_new_channel)]
+            ADD_CHANNEL_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND & menu_filter, receive_new_channel)]
         },
         fallbacks=common_fallbacks,
         per_message=False
     )
     application.add_handler(add_channel_conv)
 
-    # 4. Kanal o'chirish
     del_channel_conv = ConversationHandler(
         entry_points=[CallbackQueryHandler(channel_settings_callback, pattern="^delch_")],
         states={
-            DEL_CHANNEL_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_delete_channel)]
+            DEL_CHANNEL_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND & menu_filter, receive_delete_channel)]
         },
         fallbacks=common_fallbacks,
         per_message=False
     )
     application.add_handler(del_channel_conv)
 
-    # 5. Xabar yuborish / Bildirishnoma
     broadcast_conv = ConversationHandler(
         entry_points=[MessageHandler(filters.TEXT & ~filters.COMMAND & filters.Regex("^(✉️ Xabar yuborish|🔔 Bildirishnoma)$"), admin_menu_handler)],
         states={
-            BROADCAST_MSG: [MessageHandler(filters.ALL & ~filters.COMMAND, receive_broadcast_message)]
+            BROADCAST_MSG: [
+                MessageHandler(filters.ALL & ~filters.COMMAND, receive_broadcast_message)
+            ]
         },
         fallbacks=common_fallbacks,
         per_message=False
     )
     application.add_handler(broadcast_conv)
 
-    # 6. Kanal postlarini avtomatik o'qish
     application.add_handler(MessageHandler(filters.UpdateType.CHANNEL_POST, channel_post_handler))
 
-    # 7. Admin menyu tugmalari
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & filters.Regex("^(📊 Statistika|🎬 Kino sozlamalari|📡 Kanal sozlamalari|👑 Admin sozlamalari|💎 Premium obunachilar|⚙️ Sozlamalar)$"), admin_menu_handler))
     
-    # 8. Oddiy foydalanuvchi kino qidiruvi
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
     if RENDER_URL:
@@ -744,4 +741,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-        
+    
