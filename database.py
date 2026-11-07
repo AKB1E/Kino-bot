@@ -92,6 +92,17 @@ def save_movies_to_db(code, name, media_list):
     conn.commit()
     conn.close()
 
+def append_movies_to_db(code, name, media_list):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    for item in media_list:
+        cur.execute("""
+            INSERT INTO movies (code, name, media_type, file_id, caption)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (str(code).strip(), name, item['type'], item['file_id'], item['caption']))
+    conn.commit()
+    conn.close()
+
 def update_movie_caption_in_db(code, new_name):
     conn = get_db_connection()
     cur = conn.cursor()
@@ -159,14 +170,16 @@ def get_channels_by_type(ch_type):
 def add_channel_to_db(ch_type, ch_id, ch_name=""):
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("INSERT INTO channels (channel_type, channel_id, channel_name) VALUES (%s, %s, %s);", (ch_type, ch_id, ch_name))
+    cur.execute("INSERT INTO channels (channel_type, channel_id, channel_name) VALUES (%s, %s, %s);", (ch_type, str(ch_id).strip(), ch_name))
     conn.commit()
     conn.close()
 
 def delete_channel_from_db(ch_id):
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("DELETE FROM channels WHERE channel_id = %s;", (ch_id,))
+    cur.execute("DELETE FROM channels WHERE channel_id = %s;", (str(ch_id).strip(),))
+    deleted = cur.rowcount > 0
     conn.commit()
     conn.close()
+    return deleted
     
