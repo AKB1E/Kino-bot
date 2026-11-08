@@ -6,8 +6,6 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 DATABASE_URL = os.getenv("DATABASE_URL")
-
-# O'zbekiston vaqti (UTC+5, yozgi/qishki vaqt yo'q)
 UZ_TZ = timezone(timedelta(hours=5))
 
 
@@ -36,7 +34,7 @@ def init_database():
                 first_name TEXT DEFAULT '',
                 username TEXT DEFAULT '',
                 referred_by BIGINT DEFAULT 0,
-                joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                joined_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
             )
         """)
         cur.execute("""
@@ -56,17 +54,23 @@ def init_database():
                 id SERIAL PRIMARY KEY,
                 channel_type TEXT NOT NULL,
                 channel_id TEXT NOT NULL,
-                channel_name TEXT DEFAULT ''
+                channel_name TEXT DEFAULT '',
+                invite_link TEXT DEFAULT ''
             )
         """)
-        # Kanalga qo'shilish havolasi (tugma to'g'ri ishlashi uchun)
-        cur.execute("ALTER TABLE channels ADD COLUMN IF NOT EXISTS invite_link TEXT DEFAULT ''")
-        # Zayafka (join request) yuborgan foydalanuvchilar
         cur.execute("""
             CREATE TABLE IF NOT EXISTS join_requests (
                 user_id BIGINT NOT NULL,
                 channel_id TEXT NOT NULL,
                 PRIMARY KEY (user_id, channel_id)
+            )
+        """)
+        # Qo'shimcha adminlarni saqlash uchun jadval
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS extra_admins (
+                user_id BIGINT PRIMARY KEY,
+                admin_name TEXT DEFAULT '',
+                added_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
             )
         """)
 
@@ -75,12 +79,13 @@ def init_database():
 
 def save_user(user, referrer_id=0):
     with db() as cur:
+        u_name = user.username.strip() if user.username else ""
         cur.execute("""
             INSERT INTO users (user_id, first_name, username, referred_by)
             VALUES (%s, %s, %s, %s)
             ON CONFLICT (user_id) DO UPDATE
             SET first_name = EXCLUDED.first_name, username = EXCLUDED.username
-        """, (user.id, user.first_name or "", user.username or "", referrer_id))
+        """, (user.id, user.first_name or "", u_name, referrer_id))
 
 
 def get_all_user_ids():
@@ -93,10 +98,6 @@ def get_detailed_stats(user_id):
     now_uz = datetime.now(UZ_TZ)
     today_start = now_uz.replace(hour=0, minute=0, second=0, microsecond=0)
 
-    def to_db(dt):
-        # joined_at UTC da saqlanadi (naive)
-        return dt.astimezone(timezone.utc).replace(tzinfo=None)
-
     with db() as cur:
         cur.execute("""
             SELECT
@@ -106,21 +107,22 @@ def get_detailed_stats(user_id):
                 COUNT(*) FILTER (WHERE joined_at >= %s) AS month,
                 COUNT(*) FILTER (WHERE referred_by = %s) AS refs
             FROM users
-        """, (to_db(today_start), to_db(now_uz - timedelta(days=7)),
-              to_db(now_uz - timedelta(days=30)), user_id))
+        """, (today_start, now_uz - timedelta(days=7),
+              now_uz - timedelta(days=30)), user_id)
         u = cur.fetchone()
 
         cur.execute("SELECT COUNT(DISTINCT code) AS c FROM movies")
-        total_movies = cur.fetchone()["c"]
+        m = cur.fetchone()
+        total_movies = m["c"] if m else 0
 
-    return u["total"], total_movies, u["refs"], u["today"], u["week"], u["month"]
+    if u:
+        return u["total"], total_movies, u["refs"], u["today"], u["week"], u["month"]
+    return 0, total_movies, 0, 0, 0, 0
 
 
 # ---------------------------------------------------------------- MOVIES
 
 def get_movies(code, count_view=True):
-    """Kod bo'yicha barcha qismlarni (tartib bilan) qaytaradi.
-    count_view=False — admin tekshiruvlari uchun (ko'rishlar soni oshmaydi)."""
     code = str(code).strip()
     with db() as cur:
         if count_view:
@@ -143,11 +145,11 @@ def get_top_movies():
 
 def _current_views(cur, code):
     cur.execute("SELECT COALESCE(MAX(views), 0) AS v FROM movies WHERE code = %s", (code,))
-    return cur.fetchone()["v"]
+    row = cur.fetchone()
+    return row["v"] if row else 0
 
 
 def save_movies_to_db(code, name, media_list):
-    """Kodni to'liq almashtiradi (ko'rishlar soni saqlanadi)."""
     code = str(code).strip()
     with db() as cur:
         views = _current_views(cur, code)
@@ -156,11 +158,10 @@ def save_movies_to_db(code, name, media_list):
             cur.execute("""
                 INSERT INTO movies (code, name, media_type, file_id, caption, views)
                 VALUES (%s, %s, %s, %s, %s, %s)
-            """, (code, name, item["type"], item["file_id"], item["caption"], views))
+            """, (code, name.strip(), item["type"], item["file_id"], item["caption"], views))
 
 
 def append_movies_to_db(code, name, media_list):
-    """Mavjud kodga yangi qismlarni qo'shadi (eskilari o'chmaydi)."""
     code = str(code).strip()
     with db() as cur:
         views = _current_views(cur, code)
@@ -168,12 +169,12 @@ def append_movies_to_db(code, name, media_list):
             cur.execute("""
                 INSERT INTO movies (code, name, media_type, file_id, caption, views)
                 VALUES (%s, %s, %s, %s, %s, %s)
-            """, (code, name, item["type"], item["file_id"], item["caption"], views))
+            """, (code, name.strip(), item["type"], item["file_id"], item["caption"], views))
 
 
 def update_movie_caption_in_db(code, new_name):
     with db() as cur:
-        cur.execute("UPDATE movies SET name = %s WHERE code = %s", (new_name, str(code).strip()))
+        cur.execute("UPDATE movies SET name = %s WHERE code = %s", (new_name.strip(), str(code).strip()))
         return cur.rowcount > 0
 
 
@@ -192,14 +193,17 @@ def get_channels_by_type(ch_type):
 
 
 def add_channel_to_db(ch_type, ch_id, ch_name="", invite_link=""):
-    ch_id = str(ch_id).strip()
+    ch_id = str(ch_id).strip().lower()
+    ch_name = ch_name.strip() if ch_name else ""
+    invite_link = invite_link.strip() if invite_link else ""
+    
     with db() as cur:
         cur.execute(
-            "SELECT id FROM channels WHERE channel_type = %s AND channel_id = %s",
+            "SELECT id FROM channels WHERE channel_type = %s AND lower(channel_id) = %s",
             (ch_type, ch_id),
         )
         row = cur.fetchone()
-        if row:  # takror qo'shilmasin — yangilanadi
+        if row:
             cur.execute(
                 "UPDATE channels SET channel_name = %s, invite_link = %s WHERE id = %s",
                 (ch_name, invite_link, row["id"]),
@@ -223,17 +227,47 @@ def delete_channel_by_id(row_id):
 def add_join_request(user_id, channel_ids):
     with db() as cur:
         for cid in channel_ids:
+            clean_cid = str(cid).strip().lower()
             cur.execute("""
                 INSERT INTO join_requests (user_id, channel_id) VALUES (%s, %s)
                 ON CONFLICT DO NOTHING
-            """, (user_id, str(cid)))
+            """, (user_id, clean_cid))
 
 
 def has_join_request(user_id, channel_id):
+    clean_cid = str(channel_id).strip().lower()
     with db() as cur:
         cur.execute(
-            "SELECT 1 FROM join_requests WHERE user_id = %s AND lower(channel_id) = lower(%s) LIMIT 1",
-            (user_id, str(channel_id)),
+            "SELECT 1 FROM join_requests WHERE user_id = %s AND lower(channel_id) = %s LIMIT 1",
+            (user_id, clean_cid),
         )
         return cur.fetchone() is not None
-        
+
+
+# ---------------------------------------------------------------- EXTRA ADMINS
+
+def add_extra_admin(user_id, admin_name=""):
+    with db() as cur:
+        cur.execute("""
+            INSERT INTO extra_admins (user_id, admin_name) VALUES (%s, %s)
+            ON CONFLICT (user_id) DO UPDATE SET admin_name = EXCLUDED.admin_name
+        """, (int(user_id), admin_name.strip()))
+
+
+def delete_extra_admin(user_id):
+    with db() as cur:
+        cur.execute("DELETE FROM extra_admins WHERE user_id = %s", (int(user_id),))
+        return cur.rowcount > 0
+
+
+def get_all_extra_admins():
+    with db() as cur:
+        cur.execute("SELECT * FROM extra_admins ORDER BY added_at DESC")
+        return cur.fetchall()
+
+
+def is_extra_admin(user_id):
+    with db() as cur:
+        cur.execute("SELECT 1 FROM extra_admins WHERE user_id = %s LIMIT 1", (int(user_id),))
+        return cur.fetchone() is not None
+                                                           
