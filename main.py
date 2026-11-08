@@ -4,6 +4,11 @@ import html
 import time
 import asyncio
 import logging
+import json
+import signal
+import hashlib
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime, timedelta, timezone
 
 from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup
@@ -25,11 +30,11 @@ from database import (
     save_movies_to_db, append_movies_to_db, update_movie_caption_in_db, delete_movie_from_db,
     get_all_user_ids, get_detailed_stats, get_channels_by_type, add_channel_to_db,
     delete_channel_by_id, add_join_request, has_join_request,
+    get_admin_ids, get_admins, add_admin_to_db, remove_admin_from_db,
+    get_user_by_id, get_user_by_username,
 )
 
 PORT = int(os.getenv("PORT", "10000"))
-RENDER_URL = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
-WEBHOOK_PATH = "/telegram"
 
 logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
@@ -38,6 +43,10 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 UZ_TZ = timezone(timedelta(hours=5))
+
+# Ish rejimi: "polling" (standart) yoki "webhook".  Render -> Environment -> BOT_MODE
+BOT_MODE = os.getenv("BOT_MODE", "polling").strip().lower()
+WEBHOOK_PATH = "/telegram"
 SUB_CACHE_SECONDS = 120  # obuna tekshiruvi natijasi shuncha soniya eslab qolinadi
 
 ADMIN_ID_INT = int(str(ADMIN_ID).strip())
@@ -53,7 +62,8 @@ END = ConversationHandler.END
     DEL_MOVIE_CODE,
     ADD_CHANNEL_ID,
     BROADCAST_MSG,
-) = range(10)
+    ADD_ADMIN_ID,
+) = range(11)
 
 # ----------------------------------------------------------------------------
 # Tugma matnlari
@@ -84,7 +94,16 @@ def rx(buttons):
 # ----------------------------------------------------------------------------
 # Filtrlar
 # ----------------------------------------------------------------------------
-ADMIN_FILTER = filters.User(user_id=ADMIN_ID_INT)
+
+
+class AdminFilter(filters.MessageFilter):
+    """Asosiy admin + bazadagi qo'shimcha adminlar (ro'yxat o'zgarsa darrov yangilanadi)."""
+
+    def filter(self, message):
+        return bool(message.from_user) and is_admin(message.from_user.id)
+
+
+ADMIN_FILTER = AdminFilter()
 ADMIN_MENU_RE = filters.Regex(rx(ADMIN_MENU))
 CONTROL_RE = filters.Regex(rx(ADMIN_MENU + [BTN_CANCEL, BTN_FINISH]))
 
@@ -101,8 +120,23 @@ BROADCAST_INPUT = ~filters.COMMAND & ~CONTROL_RE
 # ----------------------------------------------------------------------------
 # Yordamchilar
 # ----------------------------------------------------------------------------
+EXTRA_ADMINS = set()  # bazadagi qo'shimcha adminlar (main() da yuklanadi)
+
+
+def is_owner(user_id):
+    """Asosiy admin (ADMIN_ID) — adminlarni faqat u boshqaradi."""
+    try:
+        return int(user_id) == ADMIN_ID_INT
+    except (TypeError, ValueError):
+        return False
+
+
 def is_admin(user_id):
-    return str(user_id) == str(ADMIN_ID).strip()
+    try:
+        uid = int(user_id)
+    except (TypeError, ValueError):
+        return False
+    return uid == ADMIN_ID_INT or uid in EXTRA_ADMINS
 
 
 def esc(text):
@@ -465,7 +499,10 @@ async def admin_menu_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode="HTML", reply_markup=channels_menu_markup(),
         )
     elif text == BTN_ADMINS:
-        await update.message.reply_text(f"👑 Asosiy admin ID: <code>{ADMIN_ID_INT}</code>", parse_mode="HTML")
+        await update.message.reply_text(
+            admins_menu_text(), parse_mode="HTML",
+            reply_markup=admins_menu_markup(is_owner(user_id)),
+        )
     elif text == BTN_PREMIUM:
         await update.message.reply_text("💎 Premium obunachilar bazasi va boshqaruvi shu yerda joylashadi.")
     elif text == BTN_SETTINGS:
@@ -730,7 +767,7 @@ async def receive_delete_code(update: Update, context: ContextTypes.DEFAULT_TYPE
     if deleted:
         await update.message.reply_text(f"✅ <code>{esc(code)}</code> o'chirildi!", parse_mode="HTML", reply_markup=admin_reply_keyboard())
     else:
-        await update.message.reply_text(f"❌ <code>{esc(code)}</code> kodli kino topilmadi.", parse_mode="HTML", reply_markup=admin_reply_keyboard())
+        await update.message.reply_text(f"❌ <code>{esc(code)}</code> kodli kino topilmadi.", reply_markup=admin_reply_keyboard())
     return END
 
 
@@ -886,6 +923,188 @@ async def channel_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # ----------------------------------------------------------------------------
+# ADMINLARNI BOSHQARISH (qo'shish / o'chirish / ro'yxat)
+# ----------------------------------------------------------------------------
+def admins_menu_text():
+    return (
+        "👑 <b>ADMIN SOZLAMALARI</b>\n\n"
+        f"🔑 Asosiy admin ID: <code>{ADMIN_ID_INT}</code>\n"
+        f"👥 Qo'shimcha adminlar: <b>{len(EXTRA_ADMINS)} ta</b>"
+    )
+
+
+def admins_menu_markup(owner):
+    rows = []
+    if owner:
+        rows.append([InlineKeyboardButton("➕ Admin qo'shish", callback_data="adm_add")])
+        rows.append([InlineKeyboardButton("➖ Admin o'chirish", callback_data="adm_del")])
+    rows.append([InlineKeyboardButton("📋 Adminlar ro'yxati", callback_data="adm_list")])
+    return InlineKeyboardMarkup(rows)
+
+
+def person_label(user_id, first_name=None, username=None):
+    label = esc(first_name) if first_name else "Noma'lum"
+    if username:
+        label += f" (@{esc(username)})"
+    return f"{label} — <code>{user_id}</code>"
+
+
+def fmt_added_at(dt):
+    if not dt:
+        return "—"
+    return dt.replace(tzinfo=timezone.utc).astimezone(UZ_TZ).strftime("%d.%m.%Y %H:%M")
+
+
+def build_admins_list():
+    owner = get_user_by_id(ADMIN_ID_INT)
+    text = "📋 <b>ADMINLAR RO'YXATI</b>\n\n"
+    text += "🔑 <b>Asosiy admin:</b>\n" + person_label(
+        ADMIN_ID_INT, owner["first_name"] if owner else None, owner["username"] if owner else None
+    ) + "\n\n"
+
+    admins = get_admins()
+    if not admins:
+        return text + "<i>Qo'shimcha adminlar yo'q.</i>"
+
+    text += "👥 <b>Qo'shimcha adminlar:</b>\n"
+    for i, a in enumerate(admins, 1):
+        text += f"{i}. " + person_label(a["user_id"], a["first_name"], a["username"]) + "\n"
+        text += f"    📅 Qo'shilgan: {fmt_added_at(a['added_at'])} · ➕ Qo'shgan ID: <code>{a['added_by']}</code>\n"
+    return text
+
+
+async def admin_add_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    if not is_owner(query.from_user.id):
+        await query.answer("⛔ Adminlarni faqat asosiy admin boshqaradi", show_alert=True)
+        return END
+    await query.answer()
+    reset_flow(context)
+    await say(
+        update, context,
+        "➕ Yangi adminning <b>Telegram ID</b> raqamini yoki <b>@username</b> ini yuboring.\n\n"
+        "ℹ️ @username bilan qo'shish uchun u odam botga kamida bir marta /start bosgan bo'lishi kerak. "
+        "ID ni masalan @userinfobot orqali bilib olish mumkin.",
+        parse_mode="HTML", reply_markup=cancel_keyboard(),
+    )
+    return ADD_ADMIN_ID
+
+
+async def receive_new_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    raw = update.message.text.strip()
+    target = None  # {"user_id", "first_name", "username"}
+
+    if raw.isdigit():
+        uid = int(raw)
+        target = get_user_by_id(uid) or {"user_id": uid, "first_name": None, "username": None}
+    else:
+        username = raw.lstrip("@")
+        if re.fullmatch(r"[A-Za-z0-9_]{3,32}", username):
+            target = get_user_by_username(username)
+        if not target:
+            await update.message.reply_text(
+                "❌ Foydalanuvchi topilmadi. ID raqam yuboring yoki u botga /start bosganini tekshiring.\n"
+                "Qaytadan yuboring yoki ❌ Bekor qilish ni bosing.",
+                reply_markup=cancel_keyboard(),
+            )
+            return ADD_ADMIN_ID
+
+    uid = target["user_id"]
+    if uid <= 0:
+        await update.message.reply_text("❌ Noto'g'ri ID. Qaytadan yuboring:", reply_markup=cancel_keyboard())
+        return ADD_ADMIN_ID
+    if is_owner(uid):
+        await update.message.reply_text("ℹ️ Bu asosiy admin — uni qo'shish shart emas.", reply_markup=cancel_keyboard())
+        return ADD_ADMIN_ID
+    if uid in EXTRA_ADMINS:
+        await update.message.reply_text("ℹ️ Bu foydalanuvchi allaqachon admin.", reply_markup=admin_reply_keyboard())
+        reset_flow(context)
+        return END
+
+    add_admin_to_db(uid, update.effective_user.id)
+    EXTRA_ADMINS.add(uid)
+    reset_flow(context)
+
+    note = ""
+    try:
+        await context.bot.send_message(
+            chat_id=uid,
+            text="👑 <b>Siz botda admin etib tayinlandingiz!</b>\nBo'limni tanlang 👇",
+            parse_mode="HTML", reply_markup=admin_reply_keyboard(),
+        )
+    except TelegramError:
+        note = "\n⚠️ Unga xabar yuborib bo'lmadi (botga hali /start bosmagan). U /start bosgach admin menyusi chiqadi."
+
+    await update.message.reply_text(
+        f"✅ Admin qo'shildi: {person_label(uid, target['first_name'], target['username'])}{note}",
+        parse_mode="HTML", reply_markup=admin_reply_keyboard(),
+    )
+    return END
+
+
+async def render_admin_delete_list(query):
+    admins = get_admins()
+    if not admins:
+        await safe_edit(query, admins_menu_text(), parse_mode="HTML", reply_markup=admins_menu_markup(True))
+        return
+    rows = []
+    for a in admins:
+        name = a["first_name"] or (f"@{a['username']}" if a["username"] else str(a["user_id"]))
+        rows.append([InlineKeyboardButton(f"🗑 {name} ({a['user_id']})", callback_data=f"rmadm_{a['user_id']}")])
+    rows.append([InlineKeyboardButton("🔙 Orqaga", callback_data="adm_menu")])
+    await safe_edit(query, "➖ <b>O'chirmoqchi bo'lgan adminni tanlang:</b>",
+                    parse_mode="HTML", reply_markup=InlineKeyboardMarkup(rows))
+
+
+async def admin_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    data = query.data
+    user_id = query.from_user.id
+
+    if not is_admin(user_id):
+        await query.answer("⛔ Ruxsat yo'q", show_alert=True)
+        return
+
+    if data == "adm_list":
+        await query.answer()
+        await say(update, context, build_admins_list(), parse_mode="HTML")
+        return
+
+    if data == "adm_menu":
+        await query.answer()
+        await safe_edit(query, admins_menu_text(), parse_mode="HTML",
+                        reply_markup=admins_menu_markup(is_owner(user_id)))
+        return
+
+    # Qolganlari faqat asosiy admin uchun
+    if not is_owner(user_id):
+        await query.answer("⛔ Adminlarni faqat asosiy admin boshqaradi", show_alert=True)
+        return
+
+    if data == "adm_del":
+        if not EXTRA_ADMINS:
+            await query.answer("Qo'shimcha adminlar yo'q", show_alert=True)
+            return
+        await query.answer()
+        await render_admin_delete_list(query)
+
+    elif data.startswith("rmadm_"):
+        uid = int(data.split("_", 1)[1])
+        removed = remove_admin_from_db(uid)
+        EXTRA_ADMINS.discard(uid)
+        await query.answer("✅ Admin o'chirildi" if removed else "❌ Topilmadi")
+        if removed:
+            try:
+                await context.bot.send_message(
+                    chat_id=uid, text="ℹ️ Sizning adminlik huquqingiz olib tashlandi.",
+                    reply_markup=main_user_keyboard(),
+                )
+            except TelegramError:
+                pass
+        await render_admin_delete_list(query)
+
+
+# ----------------------------------------------------------------------------
 # Statistika tugmalari
 # ----------------------------------------------------------------------------
 async def refresh_stats_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1015,10 +1234,110 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
 
 
 # ----------------------------------------------------------------------------
-def main():
-    init_database()
+class HealthHandler(BaseHTTPRequestHandler):
+    """UptimeRobot / Render uchun: GET va HEAD so'roviga 200 OK qaytaradi."""
 
-    application = Application.builder().token(BOT_TOKEN).build()
+    def _respond(self, with_body):
+        body = b"OK"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if with_body:
+            self.wfile.write(body)
+
+    def do_GET(self):
+        self._respond(True)
+
+    def do_HEAD(self):
+        self._respond(False)
+
+    def log_message(self, *args):
+        pass  # har bir ping logni to'ldirmasin
+
+
+def start_health_server():
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), HealthHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    logger.info(f"Health server {PORT}-portda ishga tushdi")
+
+
+async def post_init(application: Application):
+    # Eski webhook qolib ketgan bo'lsa, polling ishlashi uchun o'chiramiz
+    await application.bot.delete_webhook(drop_pending_updates=False)
+
+
+# ----------------------------------------------------------------------------
+# WEBHOOK rejimi: bitta portda ham Telegram (/telegram), ham UptimeRobot (/) ishlaydi
+# ----------------------------------------------------------------------------
+def webhook_secret():
+    """Telegram so'rovlarini tekshirish uchun maxfiy kalit (token'dan hosil qilinadi)."""
+    return hashlib.sha256(BOT_TOKEN.encode()).hexdigest()[:48]
+
+
+async def run_webhook_mode(application: Application):
+    import tornado.web  # `python-telegram-bot[webhooks]` bilan birga o'rnatiladi
+
+    render_url = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not render_url:
+        raise RuntimeError("Webhook rejimi uchun RENDER_EXTERNAL_URL kerak (Render buni o'zi beradi).")
+    secret = webhook_secret()
+
+    class HealthHandler(tornado.web.RequestHandler):
+        def get(self):
+            self.write("OK")
+
+        def head(self):
+            self.set_status(200)
+
+    class TelegramHandler(tornado.web.RequestHandler):
+        async def post(self):
+            if self.request.headers.get("X-Telegram-Bot-Api-Secret-Token") != secret:
+                self.set_status(403)
+                return
+            try:
+                update = Update.de_json(json.loads(self.request.body), application.bot)
+            except Exception:
+                self.set_status(400)
+                return
+            await application.update_queue.put(update)
+            self.set_status(200)
+
+    web = tornado.web.Application([
+        (r"/", HealthHandler),
+        (r"/health", HealthHandler),
+        (WEBHOOK_PATH, TelegramHandler),
+    ])
+
+    await application.initialize()
+    await application.start()
+    web.listen(PORT, address="0.0.0.0")
+    await application.bot.set_webhook(
+        url=f"{render_url}{WEBHOOK_PATH}",
+        allowed_updates=Update.ALL_TYPES,
+        secret_token=secret,
+    )
+    logger.info(f"Webhook rejimi ishga tushdi: {render_url}{WEBHOOK_PATH} (port {PORT})")
+
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, stop.set)
+        except NotImplementedError:
+            pass
+    try:
+        await stop.wait()
+    finally:
+        await application.stop()
+        await application.shutdown()
+
+
+def build_application():
+    builder = Application.builder().token(BOT_TOKEN)
+    if BOT_MODE != "webhook":
+        builder = builder.post_init(post_init)  # polling: eski webhook'ni o'chiradi
+    application = builder.build()
 
     # BITTA suhbat: admin bir vaqtda faqat bitta jarayonda bo'ladi.
     # allow_reentry=True — jarayon o'rtasida boshqa tugma bosilsa, eskisi to'xtab yangisi boshlanadi.
@@ -1026,6 +1345,7 @@ def main():
         entry_points=[
             CallbackQueryHandler(movie_entry, pattern=r"^(movie_add|serial_add|serial_add_part|movie_edit|movie_del)$"),
             CallbackQueryHandler(channel_add_entry, pattern=r"^addch_(base|sub|request)$"),
+            CallbackQueryHandler(admin_add_entry, pattern=r"^adm_add$"),
             MessageHandler(ADMIN_FILTER & ADMIN_MENU_RE, admin_menu_entry),
         ],
         states={
@@ -1053,6 +1373,8 @@ def main():
             ADD_CHANNEL_ID: [MessageHandler(TEXT_INPUT, receive_new_channel)],
             # Xabar yuborish
             BROADCAST_MSG: [MessageHandler(BROADCAST_INPUT, receive_broadcast_message)],
+            # Admin qo'shish
+            ADD_ADMIN_ID: [MessageHandler(TEXT_INPUT, receive_new_admin)],
         },
         fallbacks=[
             CommandHandler("cancel", cancel_conversation),
@@ -1070,6 +1392,7 @@ def main():
     # Suhbatdan tashqari tugmalar
     application.add_handler(CallbackQueryHandler(
         channel_callback, pattern=r"^(ch_(base|sub|request)|back_to_channels|delch_|rmch_|statch_)"))
+    application.add_handler(CallbackQueryHandler(admin_callback, pattern=r"^(adm_list|adm_menu|adm_del|rmadm_\d+)$"))
     application.add_handler(CallbackQueryHandler(refresh_stats_callback, pattern=r"^refresh_stats$"))
     application.add_handler(CallbackQueryHandler(movie_stats_callback, pattern=r"^movie_stats$"))
     application.add_handler(CallbackQueryHandler(check_sub_callback, pattern=r"^check_sub(:.*)?$"))
@@ -1088,15 +1411,20 @@ def main():
 
     application.add_error_handler(error_handler)
 
-    if RENDER_URL:
-        application.run_webhook(
-            listen="0.0.0.0",
-            port=PORT,
-            url_path=WEBHOOK_PATH.lstrip("/"),
-            webhook_url=f"{RENDER_URL}{WEBHOOK_PATH}",
-            allowed_updates=Update.ALL_TYPES,
-        )
+    return application
+
+
+def main():
+    if BOT_MODE == "webhook":
+        init_database()
+        EXTRA_ADMINS.update(get_admin_ids())
+        application = build_application()
+        asyncio.run(run_webhook_mode(application))
     else:
+        start_health_server()  # avval port ochiladi — Render va UptimeRobot darrov javob oladi
+        init_database()
+        EXTRA_ADMINS.update(get_admin_ids())
+        application = build_application()
         application.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
