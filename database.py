@@ -296,3 +296,4 @@ def get_user_by_username(username):
         )
         return cur.fetchone()
         
+        
