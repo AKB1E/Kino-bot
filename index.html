@@ -23,231 +23,104 @@
       background: radial-gradient(circle at top, #1e2952 0%, var(--bg) 58%);
       color: var(--text);
       min-height: 100vh;
-      padding: 12px 12px 34px;
+      padding: 12px 12px 76px;
       overflow-x: hidden;
     }
-    #snow {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 1;
-    }
-    .app {
-      position: relative;
-      z-index: 2;
-      max-width: 960px;
-      margin: 0 auto;
-    }
-    .top-bar {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-    }
+    #snow { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+    .app { position: relative; z-index: 2; max-width: 960px; margin: 0 auto; }
+    .top-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
     .pill-btn {
       border: 1px solid var(--border);
       background: rgba(27, 38, 66, 0.9);
       color: var(--text);
       border-radius: 12px;
-      padding: 9px 12px;
+      padding: 8px 12px;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      transition: transform 0.15s ease, background 0.2s ease;
     }
-    .pill-btn.active {
-      background: var(--accent);
-      color: #090d1a;
-      border-color: var(--accent);
-    }
-    .pill-btn:active { transform: scale(0.97); }
-    .search-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-    .search-icon {
-      position: absolute;
-      left: 13px;
-      color: var(--muted);
-      font-size: 15px;
-      pointer-events: none;
-    }
+    .pill-btn.active { background: var(--accent); color: #090d1a; border-color: var(--accent); }
+    .search-wrap { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
+    .search-icon { position: absolute; left: 13px; color: var(--muted); font-size: 15px; pointer-events: none; }
     .search {
       width: 100%;
-      padding: 12px 42px 12px 38px;
+      padding: 11px 42px 11px 38px;
       border-radius: 14px;
       border: 1px solid var(--border);
       background: rgba(18, 26, 47, 0.92);
-      backdrop-filter: blur(10px);
       color: var(--text);
-      font-size: 15px;
+      font-size: 14px;
       outline: none;
     }
     .search:focus { border-color: var(--accent-2); }
     .clear-btn {
-      position: absolute;
-      right: 8px;
-      width: 28px;
-      height: 28px;
-      border: 0;
-      border-radius: 50%;
-      background: rgba(148, 163, 184, 0.22);
-      color: var(--text);
-      font-size: 16px;
-      line-height: 1;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
+      position: absolute; right: 8px; width: 28px; height: 28px;
+      border: 0; border-radius: 50%; background: rgba(148, 163, 184, 0.22);
+      color: var(--text); font-size: 16px; display: none; align-items: center; justify-content: center; cursor: pointer;
     }
     .clear-btn.visible { display: flex; }
-    .clear-btn:active { background: var(--accent); color: #090d1a; }
-
-    .chips {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 8px;
-      margin-bottom: 8px;
-      scrollbar-width: none;
-    }
+    .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; scrollbar-width: none; }
     .chips::-webkit-scrollbar { display: none; }
     .chip {
-      padding: 7px 13px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(18, 26, 47, 0.88);
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 700;
-      white-space: nowrap;
-      cursor: pointer;
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(18, 26, 47, 0.88); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
     }
-    .chip.active {
-      background: var(--accent);
-      color: #090d1a;
-      border-color: var(--accent);
-    }
+    .chip.active { background: var(--accent); color: #090d1a; border-color: var(--accent); }
     .hero {
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 12px;
+      border-radius: 18px; padding: 14px; margin-bottom: 12px;
       background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(59, 130, 246, 0.16));
       border: 1px solid rgba(251, 191, 36, 0.28);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer;
     }
-    .hero h2 { margin: 0 0 4px; font-size: 18px; }
+    .hero h2 { margin: 0 0 4px; font-size: 16px; }
     .hero p { margin: 0; font-size: 12px; color: #cbd5e1; }
-    .status {
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
+    .hero-btn { background: var(--accent); color: #090d1a; border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 800; font-size: 12px; white-space: nowrap; cursor: pointer; }
+    .status { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
     .card {
-      background: rgba(18, 26, 47, 0.94);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.18s ease, border-color 0.18s ease;
+      background: rgba(18, 26, 47, 0.94); border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer;
     }
-    .card:active { transform: scale(0.98); }
-    .poster-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 2 / 3;
-      background: var(--surface-2);
-      overflow: hidden;
-    }
-    .poster-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
+    .poster-wrap { position: relative; width: 100%; aspect-ratio: 2 / 3; background: var(--surface-2); overflow: hidden; }
+    .poster-img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .poster-fallback {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 8px;
-      font-size: 12px;
-      color: #cbd5e1;
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 8px; font-size: 11px; color: #cbd5e1;
       background: linear-gradient(160deg, #1e293b, #090d1a);
     }
     .badge {
-      position: absolute;
-      top: 6px;
-      left: 6px;
-      background: rgba(9, 13, 26, 0.86);
-      color: var(--accent-2);
-      font-size: 10px;
-      font-weight: 800;
-      padding: 3px 6px;
-      border-radius: 6px;
+      position: absolute; top: 6px; left: 6px; background: rgba(9, 13, 26, 0.86);
+      color: var(--accent-2); font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px;
     }
-    .info {
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      flex: 1;
-    }
+    .info { padding: 7px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
     .title {
-      font-size: 12px;
-      font-weight: 700;
-      line-height: 1.25;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      font-size: 12px; font-weight: 700; line-height: 1.2;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
-    .meta {
-      font-size: 11px;
-      color: var(--muted);
+    .meta { font-size: 10px; color: var(--muted); }
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+      background: rgba(9, 13, 26, 0.94); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 10px;
     }
-    .send-btn {
-      margin-top: auto;
-      width: 100%;
-      padding: 8px 6px;
-      border: 0;
-      border-radius: 9px;
-      background: var(--accent);
-      color: #090d1a;
-      font-weight: 800;
-      font-size: 11px;
-      cursor: pointer;
+    .nav-btn { background: none; border: 0; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; padding: 6px 14px; border-radius: 10px; }
+    .nav-btn.active { color: var(--accent-2); background: rgba(245, 158, 11, 0.12); }
+    .modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.75); display: none; align-items: flex-end; }
+    .modal.open { display: flex; }
+    .sheet {
+      width: 100%; max-height: 82vh; overflow-y: auto; background: var(--surface);
+      border-top: 1px solid var(--border); border-top-left-radius: 20px; border-top-right-radius: 20px; padding: 16px;
     }
-    .skeleton {
-      aspect-ratio: 2 / 3;
-      border-radius: 14px;
-      background: linear-gradient(90deg, #121a2f 25%, #233358 50%, #121a2f 75%);
-      background-size: 200% 100%;
-      animation: shimmer 1.2s infinite;
-    }
-    @keyframes shimmer {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
-    }
+    .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .sheet h3 { margin: 0 0 6px; font-size: 18px; }
+    .sheet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+    .parts-grid { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 14px; }
+    .part-btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
   </style>
 </head>
 <body>
   <canvas id="snow"></canvas>
-  <audio id="bgMusic" loop preload="none"></audio>
+  <audio id="bgMusic" src="./music.mp3" loop preload="none"></audio>
 
   <div class="app">
     <div class="top-bar">
@@ -260,7 +133,7 @@
     <div class="search-wrap">
       <span class="search-icon">🔍</span>
       <input id="q" class="search" type="text" placeholder="Kino nomi yoki kodi..." autocomplete="off" />
-      <button id="clearBtn" class="clear-btn" type="button" aria-label="Tozalash">×</button>
+      <button id="clearBtn" class="clear-btn" type="button">×</button>
     </div>
 
     <div id="genres" class="chips">
@@ -273,15 +146,33 @@
       <button class="chip" data-genre="serial">Serial</button>
     </div>
 
-    <div class="hero">
+    <div id="countries" class="chips">
+      <button class="chip active" data-country="">🌍 Barchasi</button>
+      <button class="chip" data-country="aqsh">🇺🇸 AQSh</button>
+      <button class="chip" data-country="koreya">🇰🇷 Koreya</button>
+      <button class="chip" data-country="o'zbekiston">🇺🇿 O'zbekiston</button>
+      <button class="chip" data-country="hindiston">🇮🇳 Hindiston</button>
+    </div>
+
+    <div id="hero" class="hero">
       <div>
         <h2 id="heroTitle">Kino Katalog</h2>
         <p id="heroSub">Kodni tanlang va botga yuboring</p>
       </div>
+      <button id="heroOpenBtn" class="hero-btn" type="button">▶️ Ko‘rish</button>
     </div>
 
     <div id="status" class="status">Yuklanmoqda...</div>
     <div id="grid" class="grid"></div>
+  </div>
+
+  <div class="bottom-nav">
+    <button class="nav-btn active" data-tab="catalog" type="button">🏠 Katalog</button>
+    <button class="nav-btn" data-tab="saved" type="button">🔖 Saqlanganlar</button>
+  </div>
+
+  <div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
+    <div id="sheet" class="sheet"></div>
   </div>
 
   <script>
@@ -290,217 +181,237 @@
 
     const API_BASE_URL = "https://kino-bot-webapp.onrender.com";
     const BOT_USERNAME = "tarjimakinolar15_bot";
-    const MUSIC_URL = "./music.mp3";
+    const CACHE_KEY = "kino_cache_v1";
+    const CACHE_TTL = 5 * 60 * 1000; // 5 daqiqa kesh (API va DB limitini tejaydi)
 
     const grid = document.getElementById("grid");
     const statusEl = document.getElementById("status");
     const qInput = document.getElementById("q");
     const clearBtn = document.getElementById("clearBtn");
-    const genresEl = document.getElementById("genres");
-    const musicBtn = document.getElementById("musicBtn");
-    const bgMusic = document.getElementById("bgMusic");
     const heroTitle = document.getElementById("heroTitle");
     const heroSub = document.getElementById("heroSub");
+    const heroEl = document.getElementById("hero");
+    const modal = document.getElementById("modal");
+    const sheet = document.getElementById("sheet");
+    const bgMusic = document.getElementById("bgMusic");
+    const musicBtn = document.getElementById("musicBtn");
 
     let allMovies = [];
+    let weeklyMovie = null;
+    let defaultPoster = "";
     let activeSection = "all";
     let activeGenre = "";
-    let defaultPoster = "";
-    let timer = null;
+    let activeCountry = "";
+    let activeTab = "catalog";
+    let savedCodes = JSON.parse(localStorage.getItem("saved_codes") || "[]");
     let musicPlaying = false;
 
     function esc(text) {
-      return String(text || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      return String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    function syncClearBtn() {
-      clearBtn.classList.toggle("visible", qInput.value.length > 0);
+    function openInBot(code) {
+      const url = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(code)}`;
+      if (tg?.openTelegramLink) tg.openTelegramLink(url);
+      else window.open(url, "_blank");
     }
 
-    function showSkeletons() {
-      grid.innerHTML = Array.from({ length: 6 }, () => `<div class="skeleton"></div>`).join("");
+    function toggleSave(code) {
+      const c = String(code);
+      savedCodes = savedCodes.includes(c) ? savedCodes.filter(x => x !== c) : [...savedCodes, c];
+      localStorage.setItem("saved_codes", JSON.stringify(savedCodes));
+      openDetail(c);
+      if (activeTab === "saved") render();
     }
 
-    function applyFilterAndRender() {
-      let list = [...allMovies];
+    function closeModal() { modal.classList.remove("open"); }
 
-      if (activeSection === "popular") {
-        list.sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
-      } else if (activeSection === "new") {
-        list = [...list].reverse();
+    function openDetail(code) {
+      const m = allMovies.find(x => String(x.code) === String(code));
+      if (!m) return;
+      const parts = Number(m.parts_count || 1);
+      const isSaved = savedCodes.includes(String(m.code));
+      const similar = allMovies.filter(x =>
+        String(x.code) !== String(m.code) &&
+        ((m.genre && (x.genre || "").toLowerCase().includes(m.genre.toLowerCase())) ||
+         (m.country && (x.country || "").toLowerCase().includes(m.country.toLowerCase())))
+      ).slice(0, 3);
+
+      let partsHtml = "";
+      if (parts > 1) {
+        const showCount = Math.min(parts, 12);
+        partsHtml = `<div style="font-size:12px;color:#94a3b8;font-weight:700;">Qismlar (${parts} ta):</div><div class="parts-grid">` +
+          Array.from({ length: showCount }, (_, i) =>
+            `<button class="part-btn" onclick="openInBot('${esc(m.code)}')">${i + 1}-qism</button>`
+          ).join("") +
+          `</div>`;
       }
 
-      if (activeGenre) {
-        list = list.filter((m) =>
-          `${m.genre || ""} ${m.name || ""} ${m.caption || ""}`.toLowerCase().includes(activeGenre)
-        );
+      sheet.innerHTML = `
+        <div class="sheet-head">
+          <div>
+            <h3>${esc(m.name)}</h3>
+            <div class="meta">Kod: #${esc(m.code)} • ${esc(m.genre || "Kino")} • ${esc(m.country || "Jahon")}</div>
+          </div>
+          <button class="pill-btn" onclick="closeModal()">✕</button>
+        </div>
+        <div class="sheet-actions">
+          <button class="hero-btn" onclick="openInBot('${esc(m.code)}')">▶️ Botda ko‘rish</button>
+          <button class="pill-btn" onclick="toggleSave('${esc(m.code)}')">${isSaved ? "✅ Saqlangan" : "🔖 Saqlash"}</button>
+        </div>
+        ${partsHtml}
+        ${similar.length ? `<div style="font-size:13px;font-weight:700;margin-bottom:8px;">O‘xshagan kinolar</div>
+          <div class="grid">${similar.map(s => `
+            <div class="card" onclick="openDetail('${esc(s.code)}')">
+              <div class="poster-wrap">
+                <span class="badge">#${esc(s.code)}</span>
+                <div class="poster-fallback">${esc(s.name)}</div>
+              </div>
+              <div class="info"><div class="title">${esc(s.name)}</div></div>
+            </div>`).join("")}
+          </div>` : ""}
+      `;
+      modal.classList.add("open");
+    }
+
+    function render() {
+      const q = qInput.value.trim().toLowerCase();
+      let source = activeTab === "saved"
+        ? allMovies.filter(m => savedCodes.includes(String(m.code)))
+        : [...allMovies];
+
+      if (activeSection === "popular") source.sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
+      if (activeSection === "new") source.reverse();
+
+      let list = source.filter(m => {
+        const okQ = !q || `${m.code} ${m.name} ${m.genre || ""} ${m.country || ""}`.toLowerCase().includes(q);
+        const okG = !activeGenre || `${m.genre || ""} ${m.name || ""}`.toLowerCase().includes(activeGenre);
+        const okC = !activeCountry || (m.country || "").toLowerCase().includes(activeCountry);
+        return okQ && okG && okC;
+      });
+
+      let isFallback = false;
+      if (!list.length && activeTab === "catalog" && allMovies.length) {
+        list = [...allMovies].sort((a, b) => Number(b.views || 0) - Number(a.views || 0)).slice(0, 9);
+        isFallback = true;
+      }
+
+      const h = weeklyMovie || allMovies[0];
+      if (h) {
+        heroTitle.textContent = `🌟 Hafta kinosi: ${h.name}`;
+        heroSub.textContent = `Kod #${h.code} • ${h.genre || "Kino"} • ${h.parts_count || 1} qism`;
+        heroEl.onclick = () => openDetail(h.code);
       }
 
       if (!list.length) {
         grid.innerHTML = "";
-        statusEl.textContent = "Kino topilmadi.";
+        statusEl.textContent = activeTab === "saved" ? "Hozircha saqlangan kinolar yo‘q." : "Ma'lumot yuklanmoqda...";
         return;
       }
 
-      statusEl.textContent = `Topildi: ${list.length} ta kino`;
-      grid.innerHTML = list.map((m) => {
+      statusEl.textContent = isFallback
+        ? "Aniq mos kelmagani uchun TOP kinolar ko‘rsatildi"
+        : `Topildi: ${list.length} ta kino`;
+
+      grid.innerHTML = list.map(m => {
         const poster = String(m.poster_url || defaultPoster || "").trim();
         const code = String(m.code || "").trim();
-        const name = String(m.name || "Nomsiz");
-        const parts = Number(m.parts_count || 1);
-        const badge = m.rating ? `★ ${esc(m.rating)}` : `#${esc(code)}`;
-
         const posterHtml = poster
-          ? `<img class="poster-img" src="${esc(poster)}" alt="${esc(name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
-             <div class="poster-fallback" style="display:none;">Rasm yo'q<br>#${esc(code)}</div>`
-          : `<div class="poster-fallback">Rasm yo'q<br>#${esc(code)}</div>`;
-
+          ? `<img class="poster-img" src="${esc(poster)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+             <div class="poster-fallback" style="display:none;">${esc(m.name)}<br>#${esc(code)}</div>`
+          : `<div class="poster-fallback">${esc(m.name)}<br>#${esc(code)}</div>`;
         return `
-          <div class="card">
+          <div class="card" onclick="openDetail('${esc(code)}')">
             <div class="poster-wrap">
-              <span class="badge">${badge}</span>
+              <span class="badge">#${esc(code)}</span>
               ${posterHtml}
             </div>
             <div class="info">
-              <div class="title">${esc(name)}</div>
-              <div class="meta">Kod: ${esc(code)} • ${parts} qism</div>
-              <button class="send-btn" type="button" data-code="${esc(code)}">Botga yuborish</button>
+              <div class="title">${esc(m.name)}</div>
+              <div class="meta">${Number(m.parts_count || 1)} qism • 👁 ${m.views || 0}</div>
             </div>
-          </div>
-        `;
+          </div>`;
       }).join("");
     }
 
-    async function loadMovies(query = "") {
-      statusEl.textContent = "Yuklanmoqda...";
-      showSkeletons();
+    async function loadMovies() {
       try {
-        const url = `${API_BASE_URL}/api/movies?q=${encodeURIComponent(query)}&limit=100`;
-        const res = await fetch(url);
+        const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
+        if (cached && Date.now() - cached.time < CACHE_TTL && Array.isArray(cached.movies)) {
+          allMovies = cached.movies;
+          weeklyMovie = cached.weekly_movie || null;
+          defaultPoster = cached.default_poster_url || "";
+          render();
+          return;
+        }
+      } catch {}
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/movies?limit=150`);
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || "API xatosi");
-        defaultPoster = data.default_poster_url || "";
         allMovies = Array.isArray(data.movies) ? data.movies : [];
-        applyFilterAndRender();
+        weeklyMovie = data.weekly_movie || null;
+        defaultPoster = data.default_poster_url || "";
+        sessionStorage.setItem(CACHE_KEY, JSON.stringify({
+          time: Date.now(), movies: allMovies, weekly_movie: weeklyMovie, default_poster_url: defaultPoster
+        }));
+        render();
       } catch (err) {
-        grid.innerHTML = "";
-        statusEl.textContent = "Bazadan yuklab bo'lmadi: " + err.message;
+        statusEl.textContent = "Bazadan yuklab bo‘lmadi: " + err.message;
       }
     }
 
-    document.querySelectorAll(".top-bar .pill-btn[data-section]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".top-bar .pill-btn[data-section]").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".top-bar .pill-btn[data-section]").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".top-bar .pill-btn[data-section]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         activeSection = btn.dataset.section;
-        if (activeSection === "popular") {
-          heroTitle.textContent = "🔥 Ommabop kinolar";
-          heroSub.textContent = "Eng ko'p ko'rilganlar tartibida";
-        } else if (activeSection === "new") {
-          heroTitle.textContent = "🆕 Yangi qo'shilganlar";
-          heroSub.textContent = "Bazada oxirgi qo'shilgan kontent";
-        } else {
-          heroTitle.textContent = "Kino Katalog";
-          heroSub.textContent = "Kodni tanlang va botga yuboring";
-        }
-        applyFilterAndRender();
-      });
+        render();
+      };
     });
 
-    genresEl.addEventListener("click", (e) => {
-      const chip = e.target.closest(".chip");
-      if (!chip) return;
-      genresEl.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
-      chip.classList.add("active");
-      activeGenre = chip.dataset.genre || "";
-      applyFilterAndRender();
+    document.getElementById("genres").onclick = e => {
+      const chip = e.target.closest(".chip"); if (!chip) return;
+      document.querySelectorAll("#genres .chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active"); activeGenre = chip.dataset.genre || ""; render();
+    };
+
+    document.getElementById("countries").onclick = e => {
+      const chip = e.target.closest(".chip"); if (!chip) return;
+      document.querySelectorAll("#countries .chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active"); activeCountry = chip.dataset.country || ""; render();
+    };
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active"); activeTab = btn.dataset.tab; render();
+      };
     });
 
-    grid.addEventListener("click", (e) => {
-      const btn = e.target.closest(".send-btn");
-      if (!btn) return;
-      const code = String(btn.dataset.code || "").trim();
-      if (!code) return;
-      const deepLink = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(code)}`;
-      if (tg && tg.openTelegramLink) tg.openTelegramLink(deepLink);
-      else window.open(deepLink, "_blank");
-    });
+    qInput.oninput = () => { clearBtn.classList.toggle("visible", qInput.value.length > 0); render(); };
+    clearBtn.onclick = () => { qInput.value = ""; clearBtn.classList.remove("visible"); render(); qInput.focus(); };
 
-    qInput.addEventListener("input", () => {
-      syncClearBtn();
-      clearTimeout(timer);
-      timer = setTimeout(() => loadMovies(qInput.value.trim()), 250);
-    });
-
-    clearBtn.addEventListener("click", () => {
-      qInput.value = "";
-      syncClearBtn();
-      clearTimeout(timer);
-      loadMovies("");
-      qInput.focus();
-    });
-
-    musicBtn.addEventListener("click", async () => {
-      if (!MUSIC_URL) {
-        statusEl.textContent = "Musiqa havolasi (MUSIC_URL) hali kiritilmagan.";
-        return;
-      }
-      if (!bgMusic.src) bgMusic.src = MUSIC_URL;
+    musicBtn.onclick = async () => {
       if (!musicPlaying) {
-        try {
-          await bgMusic.play();
-          musicPlaying = true;
-          musicBtn.textContent = "🔊 Musiqa";
-        } catch {
-          statusEl.textContent = "Musiqani ishga tushirib bo'lmadi.";
-        }
-      } else {
-        bgMusic.pause();
-        musicPlaying = false;
-        musicBtn.textContent = "🔇 Musiqa";
-      }
-    });
+        try { await bgMusic.play(); musicPlaying = true; musicBtn.textContent = "🔊 Musiqa"; } catch {}
+      } else { bgMusic.pause(); musicPlaying = false; musicBtn.textContent = "🔇 Musiqa"; }
+    };
 
-    const canvas = document.getElementById("snow");
-    const ctx = canvas.getContext("2d");
+    const canvas = document.getElementById("snow"), ctx = canvas.getContext("2d");
     let flakes = [];
-
     function resizeSnow() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-      flakes = Array.from({ length: 34 }, () => ({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        r: 1.2 + Math.random() * 2.4,
-        s: 0.5 + Math.random() * 1.1,
-        d: (Math.random() - 0.5) * 0.65,
-      }));
+      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+      flakes = Array.from({ length: 28 }, () => ({ x: Math.random()*canvas.width, y: Math.random()*canvas.height, r: 1.2+Math.random()*2, s: 0.5+Math.random(), d: (Math.random()-0.5)*0.6 }));
     }
-    resizeSnow();
-    window.addEventListener("resize", resizeSnow);
-
-    function drawSnow() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
-      for (const f of flakes) {
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
-        f.y += f.s;
-        f.x += f.d;
-        if (f.y > canvas.height) { f.y = -4; f.x = Math.random() * canvas.width; }
-        if (f.x < 0) f.x = canvas.width;
-        if (f.x > canvas.width) f.x = 0;
-      }
+    resizeSnow(); window.addEventListener("resize", resizeSnow);
+    (function drawSnow() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "rgba(255,255,255,0.68)";
+      for (const f of flakes) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2); ctx.fill(); f.y += f.s; f.x += f.d; if (f.y > canvas.height) f.y = -4; if (f.x < 0) f.x = canvas.width; if (f.x > canvas.width) f.x = 0; }
       requestAnimationFrame(drawSnow);
-    }
-    drawSnow();
+    })();
 
-    syncClearBtn();
     loadMovies();
   </script>
 </body>
