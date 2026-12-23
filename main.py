@@ -27,7 +27,8 @@ from telegram.ext import (
 from config import BOT_TOKEN, ADMIN_ID
 from database import (
     init_database, save_user, get_movies, get_top_movies,
-    save_movies_to_db, append_movies_to_db, update_movie_caption_in_db, delete_movie_from_db,
+    save_movies_to_db, append_movies_to_db, update_movie_caption_in_db,
+    update_movie_poster, delete_movie_from_db,
     get_all_user_ids, get_detailed_stats, get_channels_by_type, add_channel_to_db,
     delete_channel_by_id, add_join_request, has_join_request,
     get_admin_ids, get_admins, add_admin_to_db, remove_admin_from_db,
@@ -44,30 +45,24 @@ logger = logging.getLogger(__name__)
 
 UZ_TZ = timezone(timedelta(hours=5))
 
-# Ish rejimi: "polling" (standart) yoki "webhook".  Render -> Environment -> BOT_MODE
 BOT_MODE = os.getenv("BOT_MODE", "polling").strip().lower()
 WEBHOOK_PATH = "/telegram"
-SUB_CACHE_SECONDS = 120  # obuna tekshiruvi natijasi shuncha soniya eslab qolinadi
+SUB_CACHE_SECONDS = 120
 
 ADMIN_ID_INT = int(str(ADMIN_ID).strip())
 END = ConversationHandler.END
 
-# ----------------------------------------------------------------------------
-# Suhbat holatlari (BITTA ConversationHandler ichida)
-# ----------------------------------------------------------------------------
 (
     ADD_CODE, ADD_NAME, ADD_MEDIA,
     SERIAL_PART_CODE, SERIAL_PART_MEDIA,
     EDIT_CODE, EDIT_NEW_NAME,
+    POSTER_CODE, POSTER_URL,
     DEL_MOVIE_CODE,
     ADD_CHANNEL_ID,
     BROADCAST_MSG,
     ADD_ADMIN_ID,
-) = range(11)
+) = range(13)
 
-# ----------------------------------------------------------------------------
-# Tugma matnlari
-# ----------------------------------------------------------------------------
 BTN_STATS = "📊 Statistika"
 BTN_MOVIES = "🎬 Kino sozlamalari"
 BTN_CHANNELS = "📡 Kanal sozlamalari"
@@ -91,14 +86,7 @@ def rx(buttons):
     return "^(" + "|".join(re.escape(b) for b in buttons) + ")$"
 
 
-# ----------------------------------------------------------------------------
-# Filtrlar
-# ----------------------------------------------------------------------------
-
-
 class AdminFilter(filters.MessageFilter):
-    """Asosiy admin + bazadagi qo'shimcha adminlar (ro'yxat o'zgarsa darrov yangilanadi)."""
-
     def filter(self, message):
         return bool(message.from_user) and is_admin(message.from_user.id)
 
@@ -107,24 +95,17 @@ ADMIN_FILTER = AdminFilter()
 ADMIN_MENU_RE = filters.Regex(rx(ADMIN_MENU))
 CONTROL_RE = filters.Regex(rx(ADMIN_MENU + [BTN_CANCEL, BTN_FINISH]))
 
-# Suhbat ichida matn qabul qilish: menyu/bekor/tugatish tugmalari "ma'lumot" bo'lib ketmasin
 TEXT_INPUT = filters.TEXT & ~filters.COMMAND & ~CONTROL_RE
-# Media qabul qilish (video, rasm, fayl yoki matn)
 MEDIA_INPUT = ~filters.COMMAND & ~CONTROL_RE & (
     filters.TEXT | filters.VIDEO | filters.PHOTO | filters.Document.ALL
 )
-# Xabar yuborish: istalgan turdagi xabar, lekin boshqaruv tugmalari emas
 BROADCAST_INPUT = ~filters.COMMAND & ~CONTROL_RE
 
-
-# ----------------------------------------------------------------------------
-# Yordamchilar
-# ----------------------------------------------------------------------------
-EXTRA_ADMINS = set()  # bazadagi qo'shimcha adminlar (main() da yuklanadi)
+EXTRA_ADMINS = set()
+_BOT_USERNAME_CACHE = None
 
 
 def is_owner(user_id):
-    """Asosiy admin (ADMIN_ID) — adminlarni faqat u boshqaradi."""
     try:
         return int(user_id) == ADMIN_ID_INT
     except (TypeError, ValueError):
@@ -150,8 +131,10 @@ def chat_ref(channel_id):
     return cid
 
 
-FLOW_KEYS = ("temp_code", "temp_name", "temp_media_list",
-             "serial_code", "serial_name", "edit_code", "target_channel_type")
+FLOW_KEYS = (
+    "temp_code", "temp_name", "temp_media_list",
+    "serial_code", "serial_name", "edit_code", "poster_code", "target_channel_type",
+)
 
 
 def reset_flow(context):
@@ -160,7 +143,6 @@ def reset_flow(context):
 
 
 async def say(update: Update, context: ContextTypes.DEFAULT_TYPE, text, **kwargs):
-    """Callback tugmalardan keyin ham, oddiy xabardan keyin ham ishlaydi."""
     return await context.bot.send_message(chat_id=update.effective_chat.id, text=text, **kwargs)
 
 
@@ -170,6 +152,14 @@ async def safe_edit(query, text, **kwargs):
     except BadRequest as e:
         if "not modified" not in str(e).lower():
             raise
+
+
+async def get_bot_username(context: ContextTypes.DEFAULT_TYPE) -> str:
+    global _BOT_USERNAME_CACHE
+    if not _BOT_USERNAME_CACHE:
+        me = await context.bot.get_me()
+        _BOT_USERNAME_CACHE = me.username or ""
+    return _BOT_USERNAME_CACHE
 
 
 def main_user_keyboard():
@@ -212,9 +202,6 @@ def extract_media(msg):
     return None
 
 
-# ----------------------------------------------------------------------------
-# Majburiy obuna
-# ----------------------------------------------------------------------------
 def channel_url(ch):
     link = (ch.get("invite_link") or "").strip()
     if link:
@@ -237,12 +224,11 @@ async def get_not_joined(context: ContextTypes.DEFAULT_TYPE, user_id):
                 member.status == "restricted" and getattr(member, "is_member", False)
             )
         except TelegramError as e:
-            # Bot kanalda admin emas / kanal topilmadi — foydalanuvchini bloklamaymiz
             logger.warning(f"Kanal tekshirish xatosi {ch['channel_id']}: {e}")
             continue
 
         if not joined and ch["channel_type"] == "request" and has_join_request(user_id, ch["channel_id"]):
-            joined = True  # zayafka yuborgan bo'lsa yetarli
+            joined = True
 
         if not joined:
             not_joined.append(ch)
@@ -269,8 +255,10 @@ async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE,
         buttons.append([InlineKeyboardButton(f"📢 {ch_name}", url=channel_url(ch))])
 
     cb = "check_sub"
-    if pending and len(str(pending)) <= 40:
-        cb = f"check_sub:{pending}"
+    if pending:
+        pending_str = str(pending).strip()
+        if len(f"check_sub:{pending_str}") <= 64:
+            cb = f"check_sub:{pending_str}"
     buttons.append([InlineKeyboardButton("✅ Tekshirish", callback_data=cb)])
 
     await say(
@@ -284,7 +272,7 @@ async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE,
 
 async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    pending = query.data.split(":", 1)[1] if ":" in query.data else None
+    pending = query.data.split(":", 1)[1].strip() if ":" in query.data else None
 
     not_joined = await get_not_joined(context, query.from_user.id)
     if not_joined:
@@ -299,7 +287,8 @@ async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         pass
 
     if pending:
-        movies = get_movies(pending)
+        code = pending[6:].strip() if pending.startswith("movie_") else pending
+        movies = get_movies(code) or (get_movies(pending) if code != pending else [])
         if movies:
             await send_movies_to_user(update, context, movies)
             return
@@ -319,9 +308,6 @@ async def join_request_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         logger.error(f"Zayafkani saqlashda xato: {e}")
 
 
-# ----------------------------------------------------------------------------
-# Baza kanaldan avtomatik kino saqlash:  "123 | Kino nomi"
-# ----------------------------------------------------------------------------
 async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = update.channel_post
     if not msg:
@@ -332,7 +318,7 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         ids.add(("@" + msg.chat.username).lower())
     base_ids = {str(b["channel_id"]).lower() for b in get_channels_by_type("base")}
     if not (ids & base_ids):
-        return  # faqat "Baza kanal" sifatida ulangan kanaldagi postlar
+        return
 
     caption = (msg.caption or msg.text or "").strip()
     if "|" not in caption:
@@ -349,18 +335,15 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     name = rest.splitlines()[0][:100]
 
     try:
-        append_movies_to_db(code, name, [item])  # bir xil kod — serialning keyingi qismi
+        append_movies_to_db(code, name, [item])
         logger.info(f"Baza kanaldan saqlandi: kod {code}")
     except Exception as e:
         logger.error(f"Kanal postini saqlashda xatolik: {e}")
 
 
-# ----------------------------------------------------------------------------
-# Kinoni foydalanuvchiga yuborish
-# ----------------------------------------------------------------------------
 async def send_movies_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE, movies):
     chat_id = update.effective_chat.id
-    bot_username = (await context.bot.get_me()).username
+    bot_username = await get_bot_username(context)
 
     for idx, m in enumerate(movies):
         m_type = m["media_type"]
@@ -373,7 +356,7 @@ async def send_movies_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE
             f"🤖 <b>Botimiz:</b> @{bot_username}"
         )
         raw = (m["caption"] or "").strip()
-        original = esc(raw[: (3500 if m_type == "text" else 600)])  # caption limiti 1024
+        original = esc(raw[: (3500 if m_type == "text" else 600)])
         full_caption = (original + extra) if original else extra.lstrip("\n")
 
         try:
@@ -393,23 +376,35 @@ async def send_movies_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE
             await asyncio.sleep(0.3)
 
 
-# ----------------------------------------------------------------------------
-# /start
-# ----------------------------------------------------------------------------
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     referrer_id = 0
 
     if context.args:
         arg = context.args[0].strip()
-        if get_movies(arg, count_view=False):
+
+        candidates = []
+        if arg.startswith("movie_") and len(arg) > 6:
+            candidates.append(arg[6:].strip())
+        candidates.append(arg)
+
+        matched_code = None
+        for code in candidates:
+            if code and len(code) <= 64 and get_movies(code, count_view=False):
+                matched_code = code
+                break
+
+        if matched_code:
             save_user(user)
             context.user_data["saved"] = True
-            if not await check_subscription(update, context, pending=arg):
+            if not await check_subscription(update, context, pending=matched_code):
                 return
-            await send_movies_to_user(update, context, get_movies(arg))
+            movies = get_movies(matched_code)
+            if movies:
+                await send_movies_to_user(update, context, movies)
             return
-        elif arg.isdigit() and int(arg) != user.id:
+
+        if arg.isdigit() and int(arg) != user.id:
             referrer_id = int(arg)
 
     save_user(user, referrer_id)
@@ -433,9 +428,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
 
-# ----------------------------------------------------------------------------
-# ADMIN MENYU (reply tugmalar)
-# ----------------------------------------------------------------------------
 def build_admin_stats(user_id):
     total_users, total_movies, _, today_users, week_users, month_users = get_detailed_stats(user_id)
     now = datetime.now(UZ_TZ).strftime("%H:%M:%S")
@@ -457,6 +449,7 @@ def movies_menu_markup():
         [InlineKeyboardButton("➕ Serial qo'shish", callback_data="serial_add")],
         [InlineKeyboardButton("➕ Serialga qism qo'shish", callback_data="serial_add_part")],
         [InlineKeyboardButton("✏️ Nomini tahrirlash", callback_data="movie_edit")],
+        [InlineKeyboardButton("🖼 Poster qo'shish / o'zgartirish", callback_data="movie_poster")],
         [InlineKeyboardButton("🗑 Kontent o'chirish", callback_data="movie_del")],
         [InlineKeyboardButton("📊 Kontent statistika", callback_data="movie_stats")],
     ])
@@ -471,7 +464,6 @@ def channels_menu_markup():
 
 
 async def admin_menu_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Admin menyu tugmasi bosilganda: avvalgi jarayon to'xtaydi, yangi bo'lim ochiladi."""
     reset_flow(context)
     text = update.message.text.strip()
     user_id = update.effective_user.id
@@ -518,9 +510,6 @@ async def admin_menu_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return END
 
 
-# ----------------------------------------------------------------------------
-# Xabar yuborish (fon rejimida — bot qotib qolmaydi)
-# ----------------------------------------------------------------------------
 async def run_broadcast(bot, from_chat_id, message_id, user_ids, status_msg):
     success = failed = 0
     total = len(user_ids)
@@ -539,9 +528,9 @@ async def run_broadcast(bot, from_chat_id, message_id, user_ids, status_msg):
             except Exception:
                 failed += 1
         except Exception:
-            failed += 1  # bloklaganlar va h.k.
+            failed += 1
 
-        await asyncio.sleep(0.05)  # Telegram limiti (~30 xabar/soniya)
+        await asyncio.sleep(0.05)
 
         if i % 200 == 0:
             try:
@@ -575,9 +564,6 @@ async def receive_broadcast_message(update: Update, context: ContextTypes.DEFAUL
     return END
 
 
-# ----------------------------------------------------------------------------
-# KINO sozlamalari (inline tugmalar) — suhbat kirish nuqtasi
-# ----------------------------------------------------------------------------
 async def movie_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not is_admin(query.from_user.id):
@@ -604,6 +590,11 @@ async def movie_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
                   parse_mode="HTML", reply_markup=cancel_keyboard())
         return EDIT_CODE
 
+    if data == "movie_poster":
+        await say(update, context, "🖼 Poster qo'shmoqchi bo'lgan kino <b>kodini</b> yuboring:",
+                  parse_mode="HTML", reply_markup=cancel_keyboard())
+        return POSTER_CODE
+
     if data == "movie_del":
         await say(update, context, "🗑 O'chirmoqchi bo'lgan kino <b>kodini</b> yuboring:",
                   parse_mode="HTML", reply_markup=cancel_keyboard())
@@ -612,7 +603,6 @@ async def movie_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return END
 
 
-# ---- Kino qo'shish
 async def receive_add_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
     if not code.isdigit():
@@ -678,7 +668,6 @@ async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return END
 
 
-# ---- Serialga qism qo'shish
 async def receive_serial_part_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
     movies = get_movies(code, count_view=False)
@@ -731,7 +720,6 @@ async def finish_serial_part(update: Update, context: ContextTypes.DEFAULT_TYPE)
     return END
 
 
-# ---- Tahrirlash
 async def receive_edit_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
     movies = get_movies(code, count_view=False)
@@ -759,7 +747,38 @@ async def receive_new_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return END
 
 
-# ---- O'chirish
+async def receive_poster_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    code = update.message.text.strip()
+    movies = get_movies(code, count_view=False)
+    if not movies:
+        await update.message.reply_text("❌ Bunday kodli kino topilmadi. Qaytadan kiriting:", reply_markup=cancel_keyboard())
+        return POSTER_CODE
+
+    context.user_data["poster_code"] = code
+    await update.message.reply_text(
+        f"🎬 <b>{esc(movies[0]['name'])}</b> (<code>{esc(code)}</code>)\n"
+        "Yangi poster URL manzilini yuboring (<code>https://...</code>):",
+        parse_mode="HTML", reply_markup=cancel_keyboard(),
+    )
+    return POSTER_URL
+
+
+async def receive_poster_url(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    url = update.message.text.strip()
+    if not (url.startswith("https://") or url.startswith("http://")):
+        await update.message.reply_text("❌ URL <code>https://</code> bilan boshlanishi kerak.", parse_mode="HTML", reply_markup=cancel_keyboard())
+        return POSTER_URL
+
+    code = context.user_data.get("poster_code")
+    ok = update_movie_poster(code, url) if code else False
+    reset_flow(context)
+    if ok:
+        await update.message.reply_text(f"✅ <code>{esc(code)}</code> posteri yangilandi!", parse_mode="HTML", reply_markup=admin_reply_keyboard())
+    else:
+        await update.message.reply_text("❌ Kino topilmadi.", reply_markup=admin_reply_keyboard())
+    return END
+
+
 async def receive_delete_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
     deleted = delete_movie_from_db(code)
@@ -771,9 +790,6 @@ async def receive_delete_code(update: Update, context: ContextTypes.DEFAULT_TYPE
     return END
 
 
-# ----------------------------------------------------------------------------
-# KANAL qo'shish (suhbat) — qolgan kanal amallari oddiy callback
-# ----------------------------------------------------------------------------
 async def channel_add_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not is_admin(query.from_user.id):
@@ -808,8 +824,6 @@ async def receive_new_channel(update: Update, context: ContextTypes.DEFAULT_TYPE
         return ADD_CHANNEL_ID
 
     ch_name = chat.title or raw
-
-    # Bot adminmi?
     warn = ""
     try:
         me = await context.bot.get_chat_member(chat.id, context.bot.id)
@@ -818,7 +832,6 @@ async def receive_new_channel(update: Update, context: ContextTypes.DEFAULT_TYPE
     except TelegramError:
         warn = "\n⚠️ Bot kanalda admin ekanini tekshirib bo'lmadi."
 
-    # Qo'shilish havolasi
     link = ""
     if ch_type == "request":
         try:
@@ -879,12 +892,10 @@ async def channel_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data.startswith("ch_"):
         await query.answer()
         await render_channel_list(query, data.split("_", 1)[1])
-
     elif data == "back_to_channels":
         await query.answer()
         await safe_edit(query, "📡 <b>KANAL SOZLAMALARI</b>\n\nKerakli kanal turini tanlang:",
                         parse_mode="HTML", reply_markup=channels_menu_markup())
-
     elif data.startswith("delch_"):
         ch_type = data.split("_", 1)[1]
         channels = get_channels_by_type(ch_type)
@@ -897,13 +908,11 @@ async def channel_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         rows.append([InlineKeyboardButton("🔙 Orqaga", callback_data=f"ch_{ch_type}")])
         await safe_edit(query, "🗑 <b>O'chirmoqchi bo'lgan kanalni tanlang:</b>",
                         parse_mode="HTML", reply_markup=InlineKeyboardMarkup(rows))
-
     elif data.startswith("rmch_"):
         _, ch_type, row_id = data.split("_", 2)
         deleted = delete_channel_by_id(row_id)
         await query.answer("✅ O'chirildi" if deleted else "❌ Topilmadi")
         await render_channel_list(query, ch_type)
-
     elif data.startswith("statch_"):
         ch_type = data.split("_", 1)[1]
         channels = get_channels_by_type(ch_type)
@@ -911,7 +920,6 @@ async def channel_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.answer("Bu turdagi kanallar ulanmagan", show_alert=True)
             return
         await query.answer()
-
         stat_text = "📊 <b>Kanal statistikalari:</b>\n\n"
         for c in channels:
             try:
@@ -922,9 +930,6 @@ async def channel_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await say(update, context, stat_text, parse_mode="HTML")
 
 
-# ----------------------------------------------------------------------------
-# ADMINLARNI BOSHQARISH (qo'shish / o'chirish / ro'yxat)
-# ----------------------------------------------------------------------------
 def admins_menu_text():
     return (
         "👑 <b>ADMIN SOZLAMALARI</b>\n\n"
@@ -983,8 +988,7 @@ async def admin_add_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await say(
         update, context,
         "➕ Yangi adminning <b>Telegram ID</b> raqamini yoki <b>@username</b> ini yuboring.\n\n"
-        "ℹ️ @username bilan qo'shish uchun u odam botga kamida bir marta /start bosgan bo'lishi kerak. "
-        "ID ni masalan @userinfobot orqali bilib olish mumkin.",
+        "ℹ️ @username bilan qo'shish uchun u odam botga kamida bir marta /start bosgan bo'lishi kerak.",
         parse_mode="HTML", reply_markup=cancel_keyboard(),
     )
     return ADD_ADMIN_ID
@@ -992,7 +996,7 @@ async def admin_add_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def receive_new_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
     raw = update.message.text.strip()
-    target = None  # {"user_id", "first_name", "username"}
+    target = None
 
     if raw.isdigit():
         uid = int(raw)
@@ -1003,8 +1007,7 @@ async def receive_new_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
             target = get_user_by_username(username)
         if not target:
             await update.message.reply_text(
-                "❌ Foydalanuvchi topilmadi. ID raqam yuboring yoki u botga /start bosganini tekshiring.\n"
-                "Qaytadan yuboring yoki ❌ Bekor qilish ni bosing.",
+                "❌ Foydalanuvchi topilmadi. ID raqam yuboring yoki u botga /start bosganini tekshiring.",
                 reply_markup=cancel_keyboard(),
             )
             return ADD_ADMIN_ID
@@ -1033,7 +1036,7 @@ async def receive_new_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode="HTML", reply_markup=admin_reply_keyboard(),
         )
     except TelegramError:
-        note = "\n⚠️ Unga xabar yuborib bo'lmadi (botga hali /start bosmagan). U /start bosgach admin menyusi chiqadi."
+        note = "\n⚠️ Unga xabar yuborib bo'lmadi (botga hali /start bosmagan)."
 
     await update.message.reply_text(
         f"✅ Admin qo'shildi: {person_label(uid, target['first_name'], target['username'])}{note}",
@@ -1076,7 +1079,6 @@ async def admin_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         reply_markup=admins_menu_markup(is_owner(user_id)))
         return
 
-    # Qolganlari faqat asosiy admin uchun
     if not is_owner(user_id):
         await query.answer("⛔ Adminlarni faqat asosiy admin boshqaradi", show_alert=True)
         return
@@ -1104,9 +1106,6 @@ async def admin_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await render_admin_delete_list(query)
 
 
-# ----------------------------------------------------------------------------
-# Statistika tugmalari
-# ----------------------------------------------------------------------------
 async def refresh_stats_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not is_admin(query.from_user.id):
@@ -1136,9 +1135,29 @@ async def movie_stats_callback(update: Update, context: ContextTypes.DEFAULT_TYP
     await say(update, context, msg, parse_mode="HTML")
 
 
-# ----------------------------------------------------------------------------
-# Bekor qilish / boshqa boshqaruv
-# ----------------------------------------------------------------------------
+async def top_movie_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    if not query or not query.data:
+        return
+
+    code = query.data.split(":", 1)[1].strip()
+    if not code:
+        await query.answer("❌ Kod noto'g'ri.", show_alert=True)
+        return
+
+    if not await check_subscription(update, context, pending=code):
+        await query.answer("📢 Avval kanalga a'zo bo'ling.")
+        return
+
+    movies = get_movies(code)
+    if not movies:
+        await query.answer("❌ Kino topilmadi.", show_alert=True)
+        return
+
+    await query.answer("🎬 Yuborilmoqda...")
+    await send_movies_to_user(update, context, movies)
+
+
 async def cancel_conversation(update: Update, context: ContextTypes.DEFAULT_TYPE):
     reset_flow(context)
     await update.message.reply_text("❌ Amal bekor qilindi.", reply_markup=admin_reply_keyboard())
@@ -1153,12 +1172,10 @@ async def start_and_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def finish_not_applicable(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("ℹ️ Avval so'ralgan ma'lumotni yuboring yoki ❌ Bekor qilish ni bosing.")
-    # holat o'zgarmaydi: hozirgi holatni qaytaramiz
     return None
 
 
 async def stray_control(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Faol amal yo'q paytda eski «Bekor qilish»/«Tugatish» tugmasi bosilsa."""
     await update.message.reply_text("ℹ️ Hozir faol amal yo'q.", reply_markup=admin_reply_keyboard())
 
 
@@ -1166,9 +1183,6 @@ async def stale_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.callback_query.answer("Bu tugma eskirgan. Menyudan qaytadan oching.", show_alert=True)
 
 
-# ----------------------------------------------------------------------------
-# Oddiy foydalanuvchi xabarlari
-# ----------------------------------------------------------------------------
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return
@@ -1199,7 +1213,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if text == BTN_REF:
-        bot_username = (await context.bot.get_me()).username
+        bot_username = await get_bot_username(context)
         await update.message.reply_text(
             f"🔗 <b>Sizning shaxsiy taklif havolangiz:</b>\n\n<code>https://t.me/{bot_username}?start={user.id}</code>",
             parse_mode="HTML",
@@ -1211,10 +1225,36 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not top:
             await update.message.reply_text("❌ Hozircha kinolar mavjud emas.")
             return
+
         msg = "🔥 <b>ENG KO'P KO'RILGAN TOP-10 KINOLAR:</b>\n\n"
-        for idx, m in enumerate(top, 1):
-            msg += f"{idx}. <b>{esc(m['name'])}</b> — Kod: <code>{esc(m['code'])}</code> (👁 {m['views']} marta)\n"
-        await update.message.reply_text(msg, parse_mode="HTML")
+        keyboard = []
+        row = []
+        seen_codes = set()
+        idx_num = 0
+
+        for m in top:
+            code = str(m["code"]).strip()
+            if not code or code in seen_codes:
+                continue
+            seen_codes.add(code)
+            idx_num += 1
+            msg += f"{idx_num}. <b>{esc(m['name'])}</b> — Kod: <code>{esc(code)}</code> (👁 {m['views']} marta)\n"
+
+            cb = f"top_movie:{code}"
+            if len(cb.encode("utf-8")) <= 64:
+                row.append(InlineKeyboardButton(f"🎬 #{code}", callback_data=cb))
+                if len(row) == 5:
+                    keyboard.append(row)
+                    row = []
+
+        if row:
+            keyboard.append(row)
+
+        await update.message.reply_text(
+            msg,
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup(keyboard) if keyboard else None,
+        )
         return
 
     if text == BTN_HELP:
@@ -1233,10 +1273,7 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
     logger.error("Kutilmagan xato:", exc_info=context.error)
 
 
-# ----------------------------------------------------------------------------
 class HealthHandler(BaseHTTPRequestHandler):
-    """UptimeRobot / Render uchun: GET va HEAD so'roviga 200 OK qaytaradi."""
-
     def _respond(self, with_body):
         body = b"OK"
         self.send_response(200)
@@ -1253,7 +1290,7 @@ class HealthHandler(BaseHTTPRequestHandler):
         self._respond(False)
 
     def log_message(self, *args):
-        pass  # har bir ping logni to'ldirmasin
+        pass
 
 
 def start_health_server():
@@ -1263,24 +1300,19 @@ def start_health_server():
 
 
 async def post_init(application: Application):
-    # Eski webhook qolib ketgan bo'lsa, polling ishlashi uchun o'chiramiz
     await application.bot.delete_webhook(drop_pending_updates=False)
 
 
-# ----------------------------------------------------------------------------
-# WEBHOOK rejimi: bitta portda ham Telegram (/telegram), ham UptimeRobot (/) ishlaydi
-# ----------------------------------------------------------------------------
 def webhook_secret():
-    """Telegram so'rovlarini tekshirish uchun maxfiy kalit (token'dan hosil qilinadi)."""
     return hashlib.sha256(BOT_TOKEN.encode()).hexdigest()[:48]
 
 
 async def run_webhook_mode(application: Application):
-    import tornado.web  # `python-telegram-bot[webhooks]` bilan birga o'rnatiladi
+    import tornado.web
 
     render_url = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
     if not render_url:
-        raise RuntimeError("Webhook rejimi uchun RENDER_EXTERNAL_URL kerak (Render buni o'zi beradi).")
+        raise RuntimeError("Webhook rejimi uchun RENDER_EXTERNAL_URL kerak.")
     secret = webhook_secret()
 
     class HealthHandler(tornado.web.RequestHandler):
@@ -1336,20 +1368,17 @@ async def run_webhook_mode(application: Application):
 def build_application():
     builder = Application.builder().token(BOT_TOKEN)
     if BOT_MODE != "webhook":
-        builder = builder.post_init(post_init)  # polling: eski webhook'ni o'chiradi
+        builder = builder.post_init(post_init)
     application = builder.build()
 
-    # BITTA suhbat: admin bir vaqtda faqat bitta jarayonda bo'ladi.
-    # allow_reentry=True — jarayon o'rtasida boshqa tugma bosilsa, eskisi to'xtab yangisi boshlanadi.
     admin_conv = ConversationHandler(
         entry_points=[
-            CallbackQueryHandler(movie_entry, pattern=r"^(movie_add|serial_add|serial_add_part|movie_edit|movie_del)$"),
+            CallbackQueryHandler(movie_entry, pattern=r"^(movie_add|serial_add|serial_add_part|movie_edit|movie_poster|movie_del)$"),
             CallbackQueryHandler(channel_add_entry, pattern=r"^addch_(base|sub|request)$"),
             CallbackQueryHandler(admin_add_entry, pattern=r"^adm_add$"),
             MessageHandler(ADMIN_FILTER & ADMIN_MENU_RE, admin_menu_entry),
         ],
         states={
-            # Kino / serial qo'shish
             ADD_CODE: [MessageHandler(TEXT_INPUT, receive_add_code)],
             ADD_NAME: [MessageHandler(TEXT_INPUT, receive_add_name)],
             ADD_MEDIA: [
@@ -1357,23 +1386,19 @@ def build_application():
                 MessageHandler(filters.Regex(rx([BTN_FINISH])), finish_add_movie),
                 MessageHandler(MEDIA_INPUT, receive_add_media),
             ],
-            # Serialga qism qo'shish
             SERIAL_PART_CODE: [MessageHandler(TEXT_INPUT, receive_serial_part_code)],
             SERIAL_PART_MEDIA: [
                 CommandHandler("tugatish", finish_serial_part),
                 MessageHandler(filters.Regex(rx([BTN_FINISH])), finish_serial_part),
                 MessageHandler(MEDIA_INPUT, receive_serial_part_media),
             ],
-            # Tahrirlash
             EDIT_CODE: [MessageHandler(TEXT_INPUT, receive_edit_code)],
             EDIT_NEW_NAME: [MessageHandler(TEXT_INPUT, receive_new_name)],
-            # O'chirish
+            POSTER_CODE: [MessageHandler(TEXT_INPUT, receive_poster_code)],
+            POSTER_URL: [MessageHandler(TEXT_INPUT, receive_poster_url)],
             DEL_MOVIE_CODE: [MessageHandler(TEXT_INPUT, receive_delete_code)],
-            # Kanal qo'shish
             ADD_CHANNEL_ID: [MessageHandler(TEXT_INPUT, receive_new_channel)],
-            # Xabar yuborish
             BROADCAST_MSG: [MessageHandler(BROADCAST_INPUT, receive_broadcast_message)],
-            # Admin qo'shish
             ADD_ADMIN_ID: [MessageHandler(TEXT_INPUT, receive_new_admin)],
         },
         fallbacks=[
@@ -1389,26 +1414,21 @@ def build_application():
 
     application.add_handler(CommandHandler("start", start))
 
-    # Suhbatdan tashqari tugmalar
     application.add_handler(CallbackQueryHandler(
         channel_callback, pattern=r"^(ch_(base|sub|request)|back_to_channels|delch_|rmch_|statch_)"))
     application.add_handler(CallbackQueryHandler(admin_callback, pattern=r"^(adm_list|adm_menu|adm_del|rmadm_\d+)$"))
     application.add_handler(CallbackQueryHandler(refresh_stats_callback, pattern=r"^refresh_stats$"))
     application.add_handler(CallbackQueryHandler(movie_stats_callback, pattern=r"^movie_stats$"))
+    application.add_handler(CallbackQueryHandler(top_movie_callback, pattern=r"^top_movie:.+$"))
     application.add_handler(CallbackQueryHandler(check_sub_callback, pattern=r"^check_sub(:.*)?$"))
 
     application.add_handler(ChatJoinRequestHandler(join_request_handler))
     application.add_handler(MessageHandler(filters.UpdateType.CHANNEL_POST, channel_post_handler))
 
-    # Faol amal yo'q paytda eski "Bekor qilish"/"Tugatish" tugmalari
     application.add_handler(MessageHandler(ADMIN_FILTER & filters.Regex(rx([BTN_CANCEL, BTN_FINISH])), stray_control))
-
-    # Oddiy foydalanuvchi (va adminning kino kodi qidiruvi)
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-    # Eskirgan inline tugmalar
     application.add_handler(CallbackQueryHandler(stale_callback))
-
     application.add_error_handler(error_handler)
 
     return application
@@ -1421,7 +1441,7 @@ def main():
         application = build_application()
         asyncio.run(run_webhook_mode(application))
     else:
-        start_health_server()  # avval port ochiladi — Render va UptimeRobot darrov javob oladi
+        start_health_server()
         init_database()
         EXTRA_ADMINS.update(get_admin_ids())
         application = build_application()
