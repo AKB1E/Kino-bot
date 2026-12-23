@@ -524,6 +524,8 @@ def init_favorites_table():
                     PRIMARY KEY (user_id, movie_code, part_num)
                 );
             """)
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_fav_user ON user_favorites (user_id);")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_hist_user ON user_watch_history (user_id);")
         conn.commit()
     finally:
         conn.close()

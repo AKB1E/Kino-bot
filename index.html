@@ -14,7 +14,7 @@
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;padding:0 0 calc(84px + var(--safe));background:radial-gradient(circle at 50% -10%,#251d3a 0%,#0d111c 45%,var(--bg) 100%);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
     button,input{font:inherit}button{cursor:pointer}
-    .splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(circle at 50% 35%,#1d2b52,#070a12 75%);transition:opacity .35s}
+    .splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 35%,#1d2b52,#070a12 75%);transition:opacity .35s}
     .splash.hide{opacity:0;pointer-events:none}
     .tree{font-size:74px;filter:drop-shadow(0 0 28px #ff8a0066)}
     .skip-btn{position:fixed;right:16px;bottom:calc(20px + var(--safe));border:1px solid #ffffff2b;background:#ffffff14;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700}
@@ -36,12 +36,12 @@
     .seg{display:flex;gap:8px;margin-bottom:12px}
     .seg button{flex:1;padding:9px 10px;border-radius:12px;border:1px solid var(--line);background:#141926;color:#cbd5e1;font-size:12px;font-weight:700}
     .seg button.active{background:#ff8a00;color:#120d06;border-color:transparent}
-    .spotlight{position:relative;border-radius:22px;overflow:hidden;border:1px solid #ffffff1c;background:#121829;padding:16px;display:grid;grid-template-columns:1.25fr .85fr;gap:14px;align-items:center;margin-bottom:18px;min-height:205px}
+    .spotlight{position:relative;border-radius:22px;overflow:hidden;border:1px solid #ffffff1c;background:#121829;padding:16px;display:grid;grid-template-columns:1.25fr .85fr;gap:14px;align-items:center;margin-bottom:14px;min-height:205px}
     .spot-tag{display:inline-flex;align-items:center;gap:6px;background:#ffffff18;backdrop-filter:blur(6px);padding:5px 10px;border-radius:999px;font-size:11px;font-weight:700}
     .spotlight h2{margin:10px 0 6px;font-size:21px;line-height:1.15}
     .spot-meta{font-size:12px;color:#dbe4f3;margin-bottom:12px}
-    .spot-poster{width:100%;aspect-ratio:2/3;max-height:185px;object-fit:cover;border-radius:14px;box-shadow:0 12px 30px #0009}
-    .dots{display:flex;justify-content:center;gap:6px;margin:-8px 0 16px}
+    .spot-poster{width:100%;aspect-ratio:2/3;max-height:185px;object-fit:cover;border-radius:14px;box-shadow:0 12px 30px #0009;cursor:pointer}
+    .dots{display:flex;justify-content:center;gap:6px;margin:0 0 16px}
     .dot{width:7px;height:7px;border-radius:99px;background:#ffffff30;border:0;padding:0}.dot.active{width:20px;background:var(--accent)}
     .sec-head{display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px}
     .sec-head h3{margin:0;font-size:16px}.sec-head span{font-size:12px;color:var(--muted)}
@@ -67,10 +67,11 @@
     .detail-top img{width:118px;aspect-ratio:2/3;object-fit:cover;border-radius:14px}
     .chips-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
     .tag{padding:4px 9px;border-radius:8px;background:#ffffff14;font-size:11px;color:#dbe4f3}
-    .ep-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-bottom:14px}
+    .range-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 8px}
+    .ep-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-bottom:10px}
     .ep{position:relative;padding:10px 0;border-radius:10px;border:1px solid var(--line);background:#151c2e;color:#fff;font-weight:700;font-size:12px}
     .ep.watched::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:#ff3b5c}
-    .toast{position:fixed;left:50%;bottom:calc(82px + var(--safe));transform:translateX(-50%) translateY(20px);z-index:120;background:#132a1e;color:#9ff7c4;border:1px solid #34d39955;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:.25s}
+    .toast{position:fixed;left:50%;bottom:calc(82px + var(--safe));transform:translateX(-50%) translateY(20px);z-index:120;background:#132a1e;color:#9ff7c4;border:1px solid #34d39955;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;white-space:nowrap}
     .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
     .bnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:space-around;padding:8px 12px calc(8px + var(--safe));background:#0a0e18f2;backdrop-filter:blur(14px);border-top:1px solid var(--line)}
     .bnav button{border:0;background:0;color:var(--muted);font-size:12px;font-weight:700;padding:8px 16px;border-radius:12px}
@@ -81,6 +82,7 @@
   <div id="splash" class="splash">
     <div class="tree">🎄</div>
     <div style="font-size:22px;font-weight:900;letter-spacing:.5px">Tarjima Kinolar</div>
+    <div style="font-size:12px;color:var(--muted)">Online katalog yuklanmoqda...</div>
     <button id="skipSplash" class="skip-btn" type="button">O‘tkazib yuborish ›</button>
   </div>
 
@@ -147,7 +149,7 @@
     ];
     const FLAGS = {"aqsh":"🇺🇸","uzbekiston":"🇺🇿","o‘zbekiston":"🇺🇿","turkiya":"🇹🇷","hindiston":"🇮🇳","janubiy koreya":"🇰🇷","rossiya":"🇷🇺","buyuk britaniya":"🇬🇧","fransiya":"🇫🇷","yaponiya":"🇯🇵"};
 
-    let movies = [], defaultPoster = "", activeCat = "all", activeMedia = "all", activeCountry = "", activeTab = "home", spotIdx = 0, spotTimer = null;
+    let movies = [], defaultPoster = "", activeCat = "all", activeMedia = "all", activeCountry = "", activeTab = "home", spotIdx = 0, spotTimer = null, epRangeStart = 0;
     let saved = JSON.parse(localStorage.getItem("saved_codes") || "[]");
     let watched = JSON.parse(localStorage.getItem("watched_eps") || "{}");
 
@@ -169,14 +171,32 @@
       } catch {}
     }
 
-    function sendToBot(code, part = 1){
+    function fallbackDeepLink(code, part){
       const url = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(code)}${part > 1 ? "_p" + part : ""}`;
       if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank");
+    }
+
+    async function sendToBot(code, part = 1){
       const key = String(code);
       watched[key] = [...new Set([...(watched[key] || []), part])];
       localStorage.setItem("watched_eps", JSON.stringify(watched));
-      syncServer({ action: "mark_watched", code: key, part });
-      toast("✅ Kino botga yuborildi — chatni oching");
+
+      if (initData) {
+        try {
+          const r = await fetch("/api/send-movie", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
+            body: JSON.stringify({ code: key, part }),
+          });
+          const d = await r.json();
+          if (r.ok && d.ok) {
+            toast("✅ Kino botga yuborildi — chatni oching");
+            return;
+          }
+        } catch {}
+      }
+      fallbackDeepLink(code, part);
+      toast("✈ Bot ochildi — kino yuboriladi");
     }
 
     function renderCats(){
@@ -216,10 +236,10 @@
           <span class="spot-tag">🏆 Hafta TOP #${spotIdx + 1}</span>
           <h2>${esc(m.name)}</h2>
           <div class="spot-meta">${esc(m.year || "")} ${m.year?"•":""} ${esc(m.genre || "Kino")} • 👁 ${m.views || 0}</div>
-          <button class="pill gold" onclick="openDetail('${esc(m.code)}')">📥 Botga yuborish</button>
+          <button class="pill gold" data-open="${esc(m.code)}">📥 Botga yuborish</button>
         </div>
-        ${poster ? `<img class="spot-poster" src="${esc(poster)}" alt="${esc(m.name)}" onclick="openDetail('${esc(m.code)}')" />` : ""}`;
-      dots.innerHTML = top.map((_,i) => `<button class="dot ${i===spotIdx?'active':''}" onclick="spotIdx=${i};renderSpotlight()" aria-label="Slide ${i+1}"></button>`).join("");
+        ${poster ? `<img class="spot-poster" src="${esc(poster)}" alt="${esc(m.name)}" data-open="${esc(m.code)}" />` : ""}`;
+      dots.innerHTML = top.map((_,i) => `<button class="dot ${i===spotIdx?'active':''}" data-dot="${i}" aria-label="Slide ${i+1}"></button>`).join("");
       clearInterval(spotTimer);
       spotTimer = setInterval(() => { spotIdx = (spotIdx + 1) % top.length; renderSpotlight(); }, 5000);
     }
@@ -234,7 +254,7 @@
       const cols = [...map.entries()].sort((a,b) => b[1].length - a[1].length).slice(0, 8);
       document.getElementById("colCount").textContent = `${cols.length} ta`;
       document.getElementById("collections").innerHTML = cols.map(([name, items]) => `
-        <div class="col-card" onclick="activeCat='${esc(name.toLowerCase())}';renderCats();renderAll()">
+        <div class="col-card" data-col="${esc(name.toLowerCase())}">
           <div class="col-thumbs">${[0,1].map(i => `<img src="${esc(items[i]?.poster_url || defaultPoster || '')}" loading="lazy" onerror="this.style.visibility='hidden'">`).join("")}</div>
           <div class="col-info"><strong>${esc(name)}</strong><small>${items.length} ta kino</small></div>
         </div>`).join("");
@@ -258,7 +278,7 @@
       grid.innerHTML = list.map(m => {
         const poster = m.poster_url || defaultPoster || "";
         const parts = Number(m.parts_count || 1);
-        return `<div class="card" onclick="openDetail('${esc(m.code)}')">
+        return `<div class="card" data-open="${esc(m.code)}">
           <div class="poster-box">
             <span class="badge">${parts > 1 ? "Serial" : "#"+esc(m.code)}</span>
             ${poster ? `<img src="${esc(poster)}" loading="lazy" onerror="this.style.display='none'">` : ""}
@@ -270,9 +290,10 @@
 
     function closeModal(){ document.getElementById("modal").classList.remove("open"); }
 
-    function openDetail(code){
+    function openDetail(code, resetRange = true){
       const m = movies.find(x => String(x.code) === String(code));
       if (!m) return;
+      if (resetRange) epRangeStart = 0;
       const parts = Number(m.parts_count || 1);
       const isSaved = saved.includes(String(m.code));
       const seenList = watched[String(m.code)] || [];
@@ -281,10 +302,17 @@
 
       let episodesHtml = "";
       if (parts > 1) {
-        const btns = Array.from({length: Math.min(parts, 120)}, (_,i) => i+1)
-          .map(n => `<button class="ep ${seenList.includes(n)?'watched':''}" onclick="sendToBot('${esc(m.code)}',${n});openDetail('${esc(m.code)}')">${n}</button>`).join("");
+        const ranges = [];
+        for (let s = 0; s < parts; s += 50) ranges.push([s, Math.min(s + 50, parts)]);
+        const [start, end] = ranges[Math.min(epRangeStart, ranges.length - 1)] || [0, parts];
+        const rangeBtns = ranges.length > 1
+          ? `<div class="range-tabs">${ranges.map(([a,b],idx)=>`<button class="pill ${idx===epRangeStart?'active':''}" data-range="${idx}" data-code="${esc(m.code)}">${a+1}-${b}</button>`).join("")}</div>`
+          : "";
+        const btns = Array.from({length: end - start}, (_,i) => start + i + 1)
+          .map(n => `<button class="ep ${seenList.includes(n)?'watched':''}" data-send-code="${esc(m.code)}" data-part="${n}">${n}</button>`).join("");
         episodesHtml = `
-          ${lastSeen ? `<button class="pill active" style="width:100%;justify-content:center;margin-bottom:8px" onclick="sendToBot('${esc(m.code)}',${Math.min(lastSeen+1,parts)})">▶ Davom ettirish: ${lastSeen}-qismdan keyin</button>` : ""}
+          ${rangeBtns}
+          ${lastSeen ? `<button class="pill active" style="width:100%;justify-content:center;margin-bottom:8px" data-send-code="${esc(m.code)}" data-part="${Math.min(lastSeen+1,parts)}">▶ Davom ettirish: ${lastSeen}-qismdan keyin</button>` : ""}
           <div class="ep-grid">${btns}</div>
           <div style="font-size:11px;color:var(--muted)">Qismni bosing — botga yuboriladi. 🔴 — ko‘rilganlar.</div>`;
       }
@@ -292,7 +320,7 @@
       document.getElementById("sheet").innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
           <strong style="font-size:15px">Kino kod: #${esc(m.code)}</strong>
-          <button class="pill" onclick="closeModal()">✕</button>
+          <button class="pill" id="closeSheetBtn">✕</button>
         </div>
         <div class="detail-top">
           ${poster ? `<img src="${esc(poster)}" alt="${esc(m.name)}">` : `<div style="background:#1c253a;border-radius:14px"></div>`}
@@ -307,29 +335,44 @@
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
-          <button class="pill gold" onclick="sendToBot('${esc(m.code)}',1)">✈ Telegram’ga yuborish</button>
-          <button class="pill" onclick="toggleSave('${esc(m.code)}')">${isSaved?"♥ Saqlangan":"♡ Saqlash"}</button>
-          <button class="pill" onclick="shareMovie('${esc(m.code)}','${esc(m.name)}')">↗ Ulashish</button>
+          <button class="pill gold" data-send-code="${esc(m.code)}" data-part="1">✈ Telegram’ga yuborish</button>
+          <button class="pill" data-fav-code="${esc(m.code)}">${isSaved?"♥ Saqlangan":"♡ Saqlash"}</button>
+          <button class="pill" data-share-code="${esc(m.code)}" data-share-name="${esc(m.name)}">↗ Ulashish</button>
         </div>
         ${episodesHtml}
         <p style="font-size:13px;line-height:1.6;color:#cbd5e1;margin-top:12px">${esc(m.caption || "Ushbu filmni Telegram bot orqali tomosha qilishingiz mumkin.")}</p>`;
       document.getElementById("modal").classList.add("open");
     }
 
-    function toggleSave(code){
-      const c = String(code);
-      saved = saved.includes(c) ? saved.filter(x => x !== c) : [...saved, c];
-      localStorage.setItem("saved_codes", JSON.stringify(saved));
-      syncServer({ action: "toggle_favorite", code: c });
-      openDetail(c);
-      if (activeTab === "saved") renderAll();
-    }
-
-    function shareMovie(code, name){
-      const url = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(code)}`;
-      if (tg?.openTelegramLink) tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent("🎬 "+name)}`);
-      else if (navigator.clipboard) { navigator.clipboard.writeText(url); toast("Havola nusxalandi"); }
-    }
+    document.addEventListener("click", e => {
+      const openEl = e.target.closest("[data-open]");
+      if (openEl) { openDetail(openEl.dataset.open); return; }
+      const dotEl = e.target.closest("[data-dot]");
+      if (dotEl) { spotIdx = Number(dotEl.dataset.dot); renderSpotlight(); return; }
+      const colEl = e.target.closest("[data-col]");
+      if (colEl) { activeCat = colEl.dataset.col; renderCats(); renderAll(); return; }
+      if (e.target.id === "closeSheetBtn") { closeModal(); return; }
+      const rangeEl = e.target.closest("[data-range]");
+      if (rangeEl) { epRangeStart = Number(rangeEl.dataset.range); openDetail(rangeEl.dataset.code, false); return; }
+      const sendEl = e.target.closest("[data-send-code]");
+      if (sendEl) { sendToBot(sendEl.dataset.sendCode, Number(sendEl.dataset.part || 1)); openDetail(sendEl.dataset.sendCode, false); return; }
+      const favEl = e.target.closest("[data-fav-code]");
+      if (favEl) {
+        const c = String(favEl.dataset.favCode);
+        saved = saved.includes(c) ? saved.filter(x => x !== c) : [...saved, c];
+        localStorage.setItem("saved_codes", JSON.stringify(saved));
+        syncServer({ action: "toggle_favorite", code: c });
+        openDetail(c, false);
+        if (activeTab === "saved") renderAll();
+        return;
+      }
+      const shareEl = e.target.closest("[data-share-code]");
+      if (shareEl) {
+        const url = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(shareEl.dataset.shareCode)}`;
+        if (tg?.openTelegramLink) tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent("🎬 "+shareEl.dataset.shareName)}`);
+        else if (navigator.clipboard) { navigator.clipboard.writeText(url); toast("Havola nusxalandi"); }
+      }
+    });
 
     const audio = document.getElementById("bgMusic"), mBtn = document.getElementById("musicToggleBtn");
     mBtn.onclick = () => {
