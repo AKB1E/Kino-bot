@@ -6,27 +6,147 @@
   <title>Kino Katalog</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
+    :root {
+      --bg: #090d1a;
+      --surface: #121a2f;
+      --surface-2: #1b2642;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-2: #fbbf24;
+      --border: rgba(148, 163, 184, 0.18);
+    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: Arial, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 12px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #1e2952 0%, var(--bg) 58%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 12px 12px 34px;
+      overflow-x: hidden;
+    }
+    #snow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .app {
+      position: relative;
+      z-index: 2;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .top-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: rgba(27, 38, 66, 0.9);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+    .pill-btn.active {
+      background: var(--accent);
+      color: #090d1a;
+      border-color: var(--accent);
+    }
+    .pill-btn:active { transform: scale(0.97); }
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .search-icon {
+      position: absolute;
+      left: 13px;
+      color: var(--muted);
+      font-size: 15px;
+      pointer-events: none;
     }
     .search {
       width: 100%;
-      box-sizing: border-box;
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #fff;
+      padding: 12px 42px 12px 38px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(18, 26, 47, 0.92);
+      backdrop-filter: blur(10px);
+      color: var(--text);
       font-size: 15px;
-      margin-bottom: 12px;
+      outline: none;
     }
+    .search:focus { border-color: var(--accent-2); }
+    .clear-btn {
+      position: absolute;
+      right: 8px;
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.22);
+      color: var(--text);
+      font-size: 16px;
+      line-height: 1;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .clear-btn.visible { display: flex; }
+    .clear-btn:active { background: var(--accent); color: #090d1a; }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(18, 26, 47, 0.88);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--accent);
+      color: #090d1a;
+      border-color: var(--accent);
+    }
+    .hero {
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(59, 130, 246, 0.16));
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .hero h2 { margin: 0 0 4px; font-size: 18px; }
+    .hero p { margin: 0; font-size: 12px; color: #cbd5e1; }
     .status {
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--muted);
       margin-bottom: 10px;
     }
     .grid {
@@ -35,17 +155,20 @@
       gap: 10px;
     }
     .card {
-      background: #1e293b;
-      border-radius: 12px;
+      background: rgba(18, 26, 47, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 14px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      transition: transform 0.18s ease, border-color 0.18s ease;
     }
+    .card:active { transform: scale(0.98); }
     .poster-wrap {
+      position: relative;
       width: 100%;
       aspect-ratio: 2 / 3;
-      background: #334155;
-      position: relative;
+      background: var(--surface-2);
       overflow: hidden;
     }
     .poster-img {
@@ -60,11 +183,22 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      text-align: center;
+      padding: 8px;
       font-size: 12px;
       color: #cbd5e1;
-      text-align: center;
-      padding: 6px;
-      box-sizing: border-box;
+      background: linear-gradient(160deg, #1e293b, #090d1a);
+    }
+    .badge {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(9, 13, 26, 0.86);
+      color: var(--accent-2);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 6px;
+      border-radius: 6px;
     }
     .info {
       padding: 8px;
@@ -75,47 +209,107 @@
     }
     .title {
       font-size: 12px;
-      font-weight: bold;
+      font-weight: 700;
       line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
     .meta {
       font-size: 11px;
-      color: #94a3b8;
+      color: var(--muted);
     }
-    button {
+    .send-btn {
       margin-top: auto;
       width: 100%;
-      padding: 7px 6px;
+      padding: 8px 6px;
       border: 0;
-      border-radius: 8px;
-      background: #eab308;
-      color: #0f172a;
-      font-weight: bold;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #090d1a;
+      font-weight: 800;
       font-size: 11px;
       cursor: pointer;
+    }
+    .skeleton {
+      aspect-ratio: 2 / 3;
+      border-radius: 14px;
+      background: linear-gradient(90deg, #121a2f 25%, #233358 50%, #121a2f 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
     }
   </style>
 </head>
 <body>
-  <input id="q" class="search" type="text" placeholder="Kino nomi yoki kodi..." />
-  <div id="status" class="status">Yuklanmoqda...</div>
-  <div id="grid" class="grid"></div>
+  <canvas id="snow"></canvas>
+  <audio id="bgMusic" loop preload="none"></audio>
+
+  <div class="app">
+    <div class="top-bar">
+      <button class="pill-btn active" data-section="all" type="button">🎬 Kinolar</button>
+      <button class="pill-btn" data-section="popular" type="button">🔥 Ommabop</button>
+      <button class="pill-btn" data-section="new" type="button">🆕 Yangi</button>
+      <button id="musicBtn" class="pill-btn" type="button" style="margin-left:auto;">🔇 Musiqa</button>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input id="q" class="search" type="text" placeholder="Kino nomi yoki kodi..." autocomplete="off" />
+      <button id="clearBtn" class="clear-btn" type="button" aria-label="Tozalash">×</button>
+    </div>
+
+    <div id="genres" class="chips">
+      <button class="chip active" data-genre="">Barchasi</button>
+      <button class="chip" data-genre="jangari">Jangari</button>
+      <button class="chip" data-genre="drama">Drama</button>
+      <button class="chip" data-genre="komediya">Komediya</button>
+      <button class="chip" data-genre="fantastika">Fantastika</button>
+      <button class="chip" data-genre="multfilm">Multfilm</button>
+      <button class="chip" data-genre="serial">Serial</button>
+    </div>
+
+    <div class="hero">
+      <div>
+        <h2 id="heroTitle">Kino Katalog</h2>
+        <p id="heroSub">Kodni tanlang va botga yuboring</p>
+      </div>
+    </div>
+
+    <div id="status" class="status">Yuklanmoqda...</div>
+    <div id="grid" class="grid"></div>
+  </div>
 
   <script>
     const tg = window.Telegram?.WebApp;
     if (tg) tg.expand();
 
     const API_BASE_URL = "https://kino-bot-webapp.onrender.com";
-    const BOT_USERNAME = "@tarjimakinolar15_bot";
+    const BOT_USERNAME = "tarjimakinolar15_bot";
+    const MUSIC_URL = ""; // Masalan: "https://akb1e.github.io/Kino-bot/music.mp3"
 
     const grid = document.getElementById("grid");
     const statusEl = document.getElementById("status");
     const qInput = document.getElementById("q");
+    const clearBtn = document.getElementById("clearBtn");
+    const genresEl = document.getElementById("genres");
+    const musicBtn = document.getElementById("musicBtn");
+    const bgMusic = document.getElementById("bgMusic");
+    const heroTitle = document.getElementById("heroTitle");
+    const heroSub = document.getElementById("heroSub");
 
+    let allMovies = [];
+    let activeSection = "all";
+    let activeGenre = "";
     let defaultPoster = "";
     let timer = null;
+    let musicPlaying = false;
 
-    function escapeHtml(text) {
+    function esc(text) {
       return String(text || "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
@@ -123,33 +317,58 @@
         .replace(/"/g, "&quot;");
     }
 
-    function render(movies) {
-      if (!movies.length) {
+    function syncClearBtn() {
+      clearBtn.classList.toggle("visible", qInput.value.length > 0);
+    }
+
+    function showSkeletons() {
+      grid.innerHTML = Array.from({ length: 6 }, () => `<div class="skeleton"></div>`).join("");
+    }
+
+    function applyFilterAndRender() {
+      let list = [...allMovies];
+
+      if (activeSection === "popular") {
+        list.sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
+      } else if (activeSection === "new") {
+        list = [...list].reverse();
+      }
+
+      if (activeGenre) {
+        list = list.filter((m) =>
+          `${m.genre || ""} ${m.name || ""} ${m.caption || ""}`.toLowerCase().includes(activeGenre)
+        );
+      }
+
+      if (!list.length) {
         grid.innerHTML = "";
         statusEl.textContent = "Kino topilmadi.";
         return;
       }
 
-      statusEl.textContent = `Topildi: ${movies.length} ta kino`;
-
-      grid.innerHTML = movies.map((m) => {
-        const poster = (m.poster_url || defaultPoster || "").trim();
-        const safeName = escapeHtml(m.name);
-        const safeCode = escapeHtml(m.code);
+      statusEl.textContent = `Topildi: ${list.length} ta kino`;
+      grid.innerHTML = list.map((m) => {
+        const poster = String(m.poster_url || defaultPoster || "").trim();
+        const code = String(m.code || "").trim();
+        const name = String(m.name || "Nomsiz");
         const parts = Number(m.parts_count || 1);
+        const badge = m.rating ? `★ ${esc(m.rating)}` : `#${esc(code)}`;
 
         const posterHtml = poster
-          ? `<img class="poster-img" src="${escapeHtml(poster)}" alt="${safeName}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-             <div class="poster-fallback" style="display:none;">Rasm yo'q<br>#${safeCode}</div>`
-          : `<div class="poster-fallback">Rasm yo'q<br>#${safeCode}</div>`;
+          ? `<img class="poster-img" src="${esc(poster)}" alt="${esc(name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+             <div class="poster-fallback" style="display:none;">Rasm yo'q<br>#${esc(code)}</div>`
+          : `<div class="poster-fallback">Rasm yo'q<br>#${esc(code)}</div>`;
 
         return `
           <div class="card">
-            <div class="poster-wrap">${posterHtml}</div>
+            <div class="poster-wrap">
+              <span class="badge">${badge}</span>
+              ${posterHtml}
+            </div>
             <div class="info">
-              <div class="title">${safeName}</div>
-              <div class="meta">Kod: ${safeCode} • ${parts} qism</div>
-              <button onclick="sendToBot('${safeCode}')">Botga yuborish</button>
+              <div class="title">${esc(name)}</div>
+              <div class="meta">Kod: ${esc(code)} • ${parts} qism</div>
+              <button class="send-btn" type="button" data-code="${esc(code)}">Botga yuborish</button>
             </div>
           </div>
         `;
@@ -158,35 +377,131 @@
 
     async function loadMovies(query = "") {
       statusEl.textContent = "Yuklanmoqda...";
+      showSkeletons();
       try {
         const url = `${API_BASE_URL}/api/movies?q=${encodeURIComponent(query)}&limit=100`;
         const res = await fetch(url);
         const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || "API xatosi");
-        }
+        if (!res.ok || !data.ok) throw new Error(data.error || "API xatosi");
         defaultPoster = data.default_poster_url || "";
-        render(data.movies || []);
+        allMovies = Array.isArray(data.movies) ? data.movies : [];
+        applyFilterAndRender();
       } catch (err) {
         grid.innerHTML = "";
         statusEl.textContent = "Bazadan yuklab bo'lmadi: " + err.message;
       }
     }
 
-    function sendToBot(code) {
+    document.querySelectorAll(".top-bar .pill-btn[data-section]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".top-bar .pill-btn[data-section]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeSection = btn.dataset.section;
+        if (activeSection === "popular") {
+          heroTitle.textContent = "🔥 Ommabop kinolar";
+          heroSub.textContent = "Eng ko'p ko'rilganlar tartibida";
+        } else if (activeSection === "new") {
+          heroTitle.textContent = "🆕 Yangi qo'shilganlar";
+          heroSub.textContent = "Bazada oxirgi qo'shilgan kontent";
+        } else {
+          heroTitle.textContent = "Kino Katalog";
+          heroSub.textContent = "Kodni tanlang va botga yuboring";
+        }
+        applyFilterAndRender();
+      });
+    });
+
+    genresEl.addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      genresEl.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+      chip.classList.add("active");
+      activeGenre = chip.dataset.genre || "";
+      applyFilterAndRender();
+    });
+
+    grid.addEventListener("click", (e) => {
+      const btn = e.target.closest(".send-btn");
+      if (!btn) return;
+      const code = String(btn.dataset.code || "").trim();
+      if (!code) return;
       const deepLink = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(code)}`;
-      if (tg && tg.openTelegramLink) {
-        tg.openTelegramLink(deepLink);
-      } else {
-        window.open(deepLink, "_blank");
-      }
-    }
+      if (tg && tg.openTelegramLink) tg.openTelegramLink(deepLink);
+      else window.open(deepLink, "_blank");
+    });
 
     qInput.addEventListener("input", () => {
+      syncClearBtn();
       clearTimeout(timer);
       timer = setTimeout(() => loadMovies(qInput.value.trim()), 250);
     });
 
+    clearBtn.addEventListener("click", () => {
+      qInput.value = "";
+      syncClearBtn();
+      clearTimeout(timer);
+      loadMovies("");
+      qInput.focus();
+    });
+
+    musicBtn.addEventListener("click", async () => {
+      if (!MUSIC_URL) {
+        statusEl.textContent = "Musiqa havolasi (MUSIC_URL) hali kiritilmagan.";
+        return;
+      }
+      if (!bgMusic.src) bgMusic.src = MUSIC_URL;
+      if (!musicPlaying) {
+        try {
+          await bgMusic.play();
+          musicPlaying = true;
+          musicBtn.textContent = "🔊 Musiqa";
+        } catch {
+          statusEl.textContent = "Musiqani ishga tushirib bo'lmadi.";
+        }
+      } else {
+        bgMusic.pause();
+        musicPlaying = false;
+        musicBtn.textContent = "🔇 Musiqa";
+      }
+    });
+
+    // Yengil qor animatsiyasi
+    const canvas = document.getElementById("snow");
+    const ctx = canvas.getContext("2d");
+    let flakes = [];
+
+    function resizeSnow() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      flakes = Array.from({ length: 34 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 1.2 + Math.random() * 2.4,
+        s: 0.5 + Math.random() * 1.1,
+        d: (Math.random() - 0.5) * 0.65,
+      }));
+    }
+    resizeSnow();
+    window.addEventListener("resize", resizeSnow);
+
+    function drawSnow() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      for (const f of flakes) {
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+        f.y += f.s;
+        f.x += f.d;
+        if (f.y > canvas.height) { f.y = -4; f.x = Math.random() * canvas.width; }
+        if (f.x < 0) f.x = canvas.width;
+        if (f.x > canvas.width) f.x = 0;
+      }
+      requestAnimationFrame(drawSnow);
+    }
+    drawSnow();
+
+    syncClearBtn();
     loadMovies();
   </script>
 </body>
