@@ -6,160 +6,16 @@
   <title>Tarjima Kinolar — Kino olami</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    :root {
-      --bg: #090d1a;
-      --surface: #121a2f;
-      --surface-2: #1b2642;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #f59e0b;
-      --accent-2: #fbbf24;
-      --border: rgba(148, 163, 184, 0.18);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      background: radial-gradient(circle at top, #1e2952 0%, var(--bg) 58%);
-      color: var(--text);
-      min-height: 100vh;
-      padding: 12px 12px 76px;
-      overflow-x: hidden;
-    }
-    #snow { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
-    .app { position: relative; z-index: 2; max-width: 960px; margin: 0 auto; }
-    .top-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
-    .pill-btn {
-      border: 1px solid var(--border);
-      background: rgba(27, 38, 66, 0.9);
-      color: var(--text);
-      border-radius: 12px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .pill-btn.active { background: var(--accent); color: #090d1a; border-color: var(--accent); }
-    .search-wrap { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
-    .search-icon { position: absolute; left: 13px; color: var(--muted); font-size: 15px; pointer-events: none; }
-    .search {
-      width: 100%;
-      padding: 11px 42px 11px 38px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      background: rgba(18, 26, 47, 0.92);
-      color: var(--text);
-      font-size: 14px;
-      outline: none;
-    }
-    .search:focus { border-color: var(--accent-2); }
-    .clear-btn {
-      position: absolute; right: 8px; width: 28px; height: 28px;
-      border: 0; border-radius: 50%; background: rgba(148, 163, 184, 0.22);
-      color: var(--text); font-size: 16px; display: none; align-items: center; justify-content: center; cursor: pointer;
-    }
-    .clear-btn.visible { display: flex; }
-    .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; scrollbar-width: none; }
-    .chips::-webkit-scrollbar { display: none; }
-    .chip {
-      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
-      background: rgba(18, 26, 47, 0.88); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
-    }
-    .chip.active { background: var(--accent); color: #090d1a; border-color: var(--accent); }
-    .hero {
-      border-radius: 18px; padding: 14px; margin-bottom: 12px;
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(59, 130, 246, 0.16));
-      border: 1px solid rgba(251, 191, 36, 0.28);
-      display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer;
-    }
-    .hero h2 { margin: 0 0 4px; font-size: 16px; }
-    .hero p { margin: 0; font-size: 12px; color: #cbd5e1; }
-    .hero-btn { background: var(--accent); color: #090d1a; border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 800; font-size: 12px; white-space: nowrap; cursor: pointer; }
-    .status { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
-    .card {
-      background: rgba(18, 26, 47, 0.94); border: 1px solid var(--border);
-      border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer;
-    }
-    .poster-wrap { position: relative; width: 100%; aspect-ratio: 2 / 3; background: var(--surface-2); overflow: hidden; }
-    .poster-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .poster-fallback {
-      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-      text-align: center; padding: 8px; font-size: 11px; color: #cbd5e1;
-      background: linear-gradient(160deg, #1e293b, #090d1a);
-    }
-    .badge {
-      position: absolute; top: 6px; left: 6px; background: rgba(9, 13, 26, 0.86);
-      color: var(--accent-2); font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px;
-    }
-    .info { padding: 7px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
-    .title {
-      font-size: 12px; font-weight: 700; line-height: 1.2;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-    }
-    .meta { font-size: 10px; color: var(--muted); }
-    .bottom-nav {
-      position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-      background: rgba(9, 13, 26, 0.94); backdrop-filter: blur(12px);
-      border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 10px;
-    }
-    .nav-btn { background: none; border: 0; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; padding: 6px 14px; border-radius: 10px; }
-    .nav-btn.active { color: var(--accent-2); background: rgba(245, 158, 11, 0.12); }
-    .modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.75); display: none; align-items: flex-end; }
-    .modal.open { display: flex; }
-    .sheet {
-      width: 100%; max-height: 82vh; overflow-y: auto; background: var(--surface);
-      border-top: 1px solid var(--border); border-top-left-radius: 20px; border-top-right-radius: 20px; padding: 16px;
-    }
-    .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .sheet h3 { margin: 0 0 6px; font-size: 18px; }
-    .sheet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
-    .parts-grid { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 14px; }
-    .part-btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
-
-    /* Premium refresh */
-    body { background: radial-gradient(ellipse at 50% -12%, #24376a 0%, #101a34 34%, #080d1b 76%); }
-    .brand-head { display:flex; align-items:center; gap:11px; padding:7px 2px 15px; }
-    .brand-mark { width:42px; height:42px; display:grid; place-items:center; border-radius:14px; background:linear-gradient(145deg,#f8c45a,#d88919); color:#111827; font-size:21px; box-shadow:0 7px 24px #e9a52b33; }
-    .brand-copy { display:flex; flex-direction:column; gap:3px; min-width:0; }
-    .brand-copy strong { letter-spacing:1.15px; font-size:13px; color:#f8d58a; }
-    .brand-copy span { color:#9eabc4; font-size:11px; }
-    .settings-btn { margin-left:auto; width:39px; height:39px; border:1px solid var(--border); border-radius:13px; background:#17233e; color:#fff; font-size:17px; }
-    .settings-panel { position:relative; z-index:8; margin:-5px 0 12px auto; max-width:330px; padding:13px 14px; border:1px solid #344365; border-radius:16px; background:rgba(17,27,51,.98); box-shadow:0 15px 40px #0008; }
-    .settings-panel[hidden] { display:none; }
-    .settings-title { font-weight:800; color:#f6d38a; font-size:13px; margin-bottom:7px; }
-    .setting-row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:10px 0; font-size:13px; border-bottom:1px solid #ffffff12; }
-    .setting-row input { width:19px; height:19px; accent-color:#e9a52b; }
-    .settings-note { color:#8998b4; font-size:10px; padding-top:9px; line-height:1.4; }
-    .top-bar { gap:7px; }
-    .pill-btn,.chip,.nav-btn,.hero-btn,.part-btn { transition:transform .16s ease,background .16s ease,border-color .16s ease; }
-    .pill-btn:active,.chip:active,.nav-btn:active,.hero-btn:active,.part-btn:active { transform:scale(.97); }
-    .hero { position:relative; overflow:hidden; min-height:88px; background:linear-gradient(115deg,#253b70 0%,#17294e 48%,#3c2b22 130%); box-shadow:0 10px 30px #0002; }
-    .hero:after { content:'✦'; position:absolute; right:18px; top:-15px; font-size:88px; color:#f7c66b16; pointer-events:none; }
-    .hero > * { position:relative; z-index:1; }
-    .status { padding:4px 2px; }
-    .grid { gap:10px; }
-    .card { border-radius:15px; background:linear-gradient(160deg,#17233e,#10182c); border-color:#ffffff12; box-shadow:0 5px 16px #0002; transition:transform .18s ease,border-color .18s ease; }
-    .card:active { transform:scale(.985); }
-    .poster-wrap { background:linear-gradient(145deg,#24375d,#111a30); }
-    .poster-img { opacity:0; transition:opacity .22s ease; }
-    .poster-img.loaded { opacity:1; }
-    .poster-fallback { background:linear-gradient(145deg,#26395e,#10182c); font-weight:700; line-height:1.4; }
-    .badge { border:1px solid #f6c96b44; }
-    .info { padding:9px 8px 10px; }
-    .title { font-size:12px; line-height:1.35; }
-    .meta { font-size:10px; }
-    .bottom-nav { padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
-    .modal { backdrop-filter:blur(5px); }
-    .sheet { max-height:88vh; border:1px solid #ffffff14; background:linear-gradient(160deg,#172541,#0e172b); padding:18px 16px calc(20px + env(safe-area-inset-bottom)); }
-    .detail-layout { display:grid; grid-template-columns:104px 1fr; gap:13px; margin:14px 0 8px; }
-    .detail-poster { width:104px; aspect-ratio:2/3; object-fit:cover; border-radius:12px; background:#26395e; }
-    .detail-description { color:#aebbd1; font-size:12px; line-height:1.5; }
-    .empty-state { grid-column:1/-1; text-align:center; padding:30px 14px; border:1px dashed #ffffff24; border-radius:15px; color:#a8b5ce; font-size:13px; }
-    #snow { opacity:.72; }
-    @media (min-width:650px) { .grid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:13px; } .title { font-size:13px; } .app { padding:0 8px; } }
-    @media (max-width:360px) { body { padding-left:9px; padding-right:9px; } .grid { gap:7px; } .title { font-size:11px; } .pill-btn { padding:7px 9px; font-size:12px; } }
-    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
+  :root{color-scheme:dark;--bg:#080b14;--panel:#111827;--panel2:#182338;--gold:#f5bd55;--gold2:#ffe0a0;--muted:#9aa8bd;--line:#ffffff13;--safe:env(safe-area-inset-bottom,0px)}
+  *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;padding:0 0 calc(88px + var(--safe));overflow-x:hidden;background:radial-gradient(ellipse at 50% -15%,#263b69 0,#111a2c 35%,var(--bg) 75%);color:#f8fafc;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}button,input{font:inherit}button{cursor:pointer}#snow{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:.5}.app{position:relative;z-index:2;width:min(100%,1080px);margin:auto;padding:16px 15px 25px}
+  .brand-head{display:flex;align-items:center;gap:11px;padding:4px 1px 18px}.brand-mark{width:45px;height:45px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#ffe2a0,#d58b25);color:#17120a;font-size:23px;box-shadow:0 8px 26px #e9a52b38}.brand-copy{display:flex;flex-direction:column;gap:3px}.brand-copy strong{font-size:13px;letter-spacing:1.35px;color:var(--gold2)}.brand-copy span{font-size:11px;color:#a8b5ca}.settings-btn{margin-left:auto;width:40px;height:40px;border:1px solid var(--line);border-radius:14px;background:#ffffff0b;color:white;font-size:17px}.settings-panel{position:absolute;right:15px;top:65px;z-index:30;width:min(330px,calc(100% - 30px));padding:14px;border:1px solid #ffffff20;border-radius:18px;background:#111b2df5;box-shadow:0 20px 60px #0009}.settings-panel[hidden]{display:none}.settings-title{font-size:13px;font-weight:800;color:var(--gold2)}.setting-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}.setting-row input{accent-color:var(--gold);width:19px;height:19px}.settings-note{padding-top:10px;color:var(--muted);font-size:10px}
+  .welcome{display:flex;justify-content:space-between;align-items:end;margin:2px 1px 12px}.welcome h1{font-size:23px;line-height:1.15;margin:0;font-weight:850;letter-spacing:-.7px}.welcome p{margin:6px 0 0;color:var(--muted);font-size:12px}.live-tag{border:1px solid #f5bd5540;background:#f5bd5512;color:var(--gold2);border-radius:30px;padding:6px 10px;font-size:10px;font-weight:800;white-space:nowrap}
+  .search-wrap{position:relative;display:flex;align-items:center;margin:0 0 13px}.search-icon{position:absolute;left:15px;font-size:15px;opacity:.75}.search{width:100%;height:48px;padding:0 44px;border:1px solid #ffffff17;border-radius:16px;background:#121c2fe8;color:white;font-size:13px;outline:none;box-shadow:0 8px 25px #0002}.search:focus{border-color:#f5bd5580;box-shadow:0 0 0 3px #f5bd5518}.clear-btn{position:absolute;right:9px;width:29px;height:29px;border:0;border-radius:50%;background:#ffffff18;color:white;display:none}.clear-btn.visible{display:grid;place-items:center}
+  .top-bar{display:flex;gap:7px;overflow:auto;margin:0 -15px 15px;padding:0 15px 4px;scrollbar-width:none}.top-bar::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}.pill-btn{flex:none;border:1px solid var(--line);background:#ffffff09;color:#c4cede;border-radius:30px;padding:9px 14px;font-size:11px;font-weight:750}.pill-btn.active{background:linear-gradient(135deg,#ffdb91,#d99a37);border-color:transparent;color:#17130c;box-shadow:0 5px 18px #d99a3730}.chips{display:flex;gap:7px;overflow:auto;padding:1px 0 8px;scrollbar-width:none}.chip{flex:none;border:1px solid #ffffff12;background:#ffffff08;color:#aebbd0;padding:7px 12px;border-radius:30px;font-size:10px;font-weight:700;white-space:nowrap}.chip.active{color:var(--gold2);border-color:#f5bd5570;background:#f5bd5518}.filter-label{font-size:10px;font-weight:800;color:#71819b;letter-spacing:1px;text-transform:uppercase;margin:8px 1px 4px}
+  .hero{position:relative;min-height:205px;display:flex;align-items:end;overflow:hidden;margin:13px 0 22px;padding:18px;border-radius:23px;border:1px solid #ffffff1a;background:linear-gradient(90deg,#0b1222 0%,#101b30cc 53%,#101b3040 100%),linear-gradient(0deg,#090e1a 0%,transparent 80%);background-size:cover;background-position:center 30%;box-shadow:0 16px 40px #0005;isolation:isolate}.hero:before{content:' ';position:absolute;inset:0;background:linear-gradient(0deg,#080d19 0%,transparent 70%);z-index:-1}.hero:after{content:'FEATURED';position:absolute;top:14px;left:16px;padding:5px 9px;border-radius:7px;background:#f5bd55;color:#17130c;font-size:9px;font-weight:900;letter-spacing:1px}.hero>div{max-width:75%}.hero h2{font-size:21px;line-height:1.15;margin:0 0 7px;font-weight:850;text-shadow:0 2px 12px #000}.hero p{font-size:11px;color:#c2ccdc;margin:0 0 13px}.hero-btn{border:0;border-radius:11px;padding:10px 15px;background:linear-gradient(135deg,#ffe0a0,#d89532);color:#1a140a;font-size:11px;font-weight:900;box-shadow:0 7px 20px #d99a3740}.hero .hero-btn{position:relative;z-index:2}.status{font-size:11px;color:#8392aa;margin:13px 2px 10px}.section-heading{display:flex;align-items:center;justify-content:space-between;margin:18px 1px 11px}.section-heading strong{font-size:15px;letter-spacing:-.2px}.section-heading span{font-size:10px;color:#8493aa}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}.card{min-width:0;overflow:hidden;border:1px solid #ffffff12;border-radius:15px;background:linear-gradient(155deg,#17243a,#101827);box-shadow:0 7px 20px #0002;cursor:pointer;transition:transform .2s,border-color .2s}.card:active{transform:scale(.975)}.poster-wrap{position:relative;width:100%;aspect-ratio:2/3;overflow:hidden;background:linear-gradient(145deg,#283b5c,#111a2a)}.poster-img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s,transform .45s}.poster-img.loaded{opacity:1}.card:hover .poster-img{transform:scale(1.04)}.poster-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#cbd5e1;font-size:11px;font-weight:800;line-height:1.4;background:radial-gradient(circle at 50% 35%,#354c70,#111a2b 75%)}.poster-fallback:before{content:'🎬';display:block;font-size:22px;margin-bottom:8px}.badge{position:absolute;top:7px;left:7px;z-index:2;padding:4px 7px;border:1px solid #f5bd5540;border-radius:7px;background:#080d1bd9;color:#ffdc99;font-size:9px;font-weight:850;backdrop-filter:blur(8px)}.info{padding:9px 8px 10px}.title{font-size:11px;font-weight:750;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:29px}.meta{font-size:9px;color:#8796ad;margin-top:5px}.empty-state{grid-column:1/-1;padding:35px 16px;border:1px dashed #ffffff25;border-radius:17px;text-align:center;color:#aab8cc;font-size:12px;line-height:1.7}
+  .bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;justify-content:center;gap:10px;padding:9px 14px calc(9px + var(--safe));border-top:1px solid #ffffff13;background:#080d19eF;backdrop-filter:blur(18px)}.nav-btn{min-width:130px;border:0;border-radius:13px;background:transparent;color:#8391a8;padding:10px 17px;font-size:11px;font-weight:800}.nav-btn.active{background:#f5bd5518;color:var(--gold2)}.modal{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;background:#000b;backdrop-filter:blur(8px)}.modal.open{display:flex}.sheet{width:100%;max-height:91vh;overflow:auto;padding:19px 17px calc(24px + var(--safe));border:1px solid #ffffff1b;border-radius:25px 25px 0 0;background:linear-gradient(155deg,#1b2a43,#0b1220);box-shadow:0 -15px 60px #0008;animation:rise .25s ease}@keyframes rise{from{transform:translateY(25px);opacity:.5}to{transform:none;opacity:1}}.sheet-head{display:flex;justify-content:space-between;align-items:start;gap:12px}.sheet h3{font-size:19px;line-height:1.2;margin:0 0 6px}.sheet-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.detail-layout{display:grid;grid-template-columns:112px 1fr;gap:14px;margin:16px 0 9px}.detail-poster{width:112px;aspect-ratio:2/3;object-fit:cover;border-radius:13px;background:#26395e}.detail-description{font-size:12px;line-height:1.6;color:#b5c1d3}.parts-grid{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 17px}.part-btn{border:1px solid #ffffff18;background:#ffffff0d;color:#f5d99f;border-radius:9px;padding:8px 12px;font-size:11px;font-weight:800}
+  @media(min-width:650px){.app{padding:22px 25px 35px}.grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:15px}.hero{min-height:290px;padding:25px}.hero h2{font-size:29px}.hero>div{max-width:55%}.welcome h1{font-size:28px}.title{font-size:13px}.info{padding:11px}.top-bar{margin-left:0;padding-left:0}.bottom-nav{gap:30px}.nav-btn{min-width:160px}}@media(max-width:360px){.grid{gap:7px}.app{padding-left:10px;padding-right:10px}.title{font-size:10px}.info{padding:7px 6px}}
   </style>
 </head>
 <body>
@@ -167,69 +23,18 @@
   <audio id="bgMusic" src="./music.mp3" loop preload="none"></audio>
 
   <div class="app">
-    <header class="brand-head">
-      <div class="brand-mark">🎬</div>
-      <div class="brand-copy"><strong>TARJIMA KINOLAR</strong><span>Siz izlagan kino — shu yerda</span></div>
-      <button id="settingsBtn" class="settings-btn" type="button" aria-label="Sozlamalar">⚙️</button>
-    </header>
-    <div id="settingsPanel" class="settings-panel" hidden>
-      <div class="settings-title">Ko‘rinish sozlamalari</div>
-      <label class="setting-row"><span>❄️ Qor effekti</span><input id="snowToggle" type="checkbox" checked></label>
-      <label class="setting-row"><span>🎵 Fon musiqasi</span><input id="musicToggle" type="checkbox"></label>
-      <div class="settings-note">Musiqa faqat o‘zingiz yoqqaningizda ijro etiladi.</div>
-    </div>
-    <div class="top-bar">
-      <button class="pill-btn active" data-section="all" type="button">🎬 Kinolar</button>
-      <button class="pill-btn" data-section="popular" type="button">🔥 Ommabop</button>
-      <button class="pill-btn" data-section="new" type="button">🆕 Yangi</button>
-      <button id="musicBtn" class="pill-btn" type="button" style="margin-left:auto;">🎵 Musiqa: OFF</button>
-    </div>
-
-    <div class="search-wrap">
-      <span class="search-icon">🔍</span>
-      <input id="q" class="search" type="text" placeholder="Kino nomi yoki kodi..." autocomplete="off" />
-      <button id="clearBtn" class="clear-btn" type="button">×</button>
-    </div>
-
-    <div id="genres" class="chips">
-      <button class="chip active" data-genre="">Barchasi</button>
-      <button class="chip" data-genre="jangari">Jangari</button>
-      <button class="chip" data-genre="drama">Drama</button>
-      <button class="chip" data-genre="komediya">Komediya</button>
-      <button class="chip" data-genre="fantastika">Fantastika</button>
-      <button class="chip" data-genre="multfilm">Multfilm</button>
-      <button class="chip" data-genre="serial">Serial</button>
-    </div>
-
-    <div id="countries" class="chips">
-      <button class="chip active" data-country="">🌍 Barchasi</button>
-      <button class="chip" data-country="aqsh">🇺🇸 AQSh</button>
-      <button class="chip" data-country="koreya">🇰🇷 Koreya</button>
-      <button class="chip" data-country="o'zbekiston">🇺🇿 O'zbekiston</button>
-      <button class="chip" data-country="hindiston">🇮🇳 Hindiston</button>
-    </div>
-
-    <div id="hero" class="hero">
-      <div>
-        <h2 id="heroTitle">Kino Katalog</h2>
-        <p id="heroSub">Kodni tanlang va botga yuboring</p>
-      </div>
-      <button id="heroOpenBtn" class="hero-btn" type="button">▶️ Ko‘rish</button>
-    </div>
-
-    <div id="status" class="status">Yuklanmoqda...</div>
-    <div id="grid" class="grid"></div>
+    <header class="brand-head"><div class="brand-mark">🎬</div><div class="brand-copy"><strong>TARJIMA KINOLAR</strong><span>Kino olamiga xush kelibsiz</span></div><button id="settingsBtn" class="settings-btn" type="button" aria-label="Sozlamalar">⚙️</button></header>
+    <div id="settingsPanel" class="settings-panel" hidden><div class="settings-title">Ko‘rinish sozlamalari</div><label class="setting-row"><span>❄️ Qor effekti</span><input id="snowToggle" type="checkbox" checked></label><label class="setting-row"><span>🎵 Fon musiqasi</span><input id="musicToggle" type="checkbox"></label><div class="settings-note">Musiqa faqat o‘zingiz yoqqaningizda ijro etiladi.</div></div>
+    <div class="welcome"><div><h1>Kino tanlang.<br>Kayfiyatni toping.</h1><p>Sevimli filmlaringiz bir joyda</p></div><span class="live-tag">● ONLINE KATALOG</span></div>
+    <div class="search-wrap"><span class="search-icon">⌕</span><input id="q" class="search" type="text" placeholder="Kino nomi yoki kodini qidiring..." autocomplete="off"/><button id="clearBtn" class="clear-btn" type="button">×</button></div>
+    <div class="top-bar"><button class="pill-btn active" data-section="all" type="button">✦ Barchasi</button><button class="pill-btn" data-section="popular" type="button">🔥 Ommabop</button><button class="pill-btn" data-section="new" type="button">✨ Yangi qo‘shilgan</button><button id="musicBtn" class="pill-btn" type="button">🎵 Musiqa: OFF</button></div>
+    <div class="filter-label">Janr bo‘yicha</div><div id="genres" class="chips"><button class="chip active" data-genre="">Barchasi</button></div>
+    <div class="filter-label">Davlat bo‘yicha</div><div id="countries" class="chips"><button class="chip active" data-country="">🌍 Barchasi</button></div>
+    <div id="hero" class="hero"><div><h2 id="heroTitle">Siz uchun tanlangan kino</h2><p id="heroSub">Eng sara kinolar shu yerda</p><button id="heroOpenBtn" class="hero-btn" type="button">▶ Tomosha qilish</button></div></div>
+    <div class="section-heading"><strong id="catalogHeading">Kino katalogi</strong><span id="catalogCount"></span></div><div id="status" class="status">Kinolar yuklanmoqda...</div><div id="grid" class="grid"></div>
   </div>
-
-  <div class="bottom-nav">
-    <button class="nav-btn active" data-tab="catalog" type="button">🏠 Katalog</button>
-    <button class="nav-btn" data-tab="saved" type="button">🔖 Saqlanganlar</button>
-  </div>
-
-  <div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
-    <div id="sheet" class="sheet"></div>
-  </div>
-
+  <div class="bottom-nav"><button class="nav-btn active" data-tab="catalog" type="button">⌂ Katalog</button><button class="nav-btn" data-tab="saved" type="button">♡ Saqlanganlar</button></div>
+  <div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div id="sheet" class="sheet"></div></div>
   <script>
     const tg = window.Telegram?.WebApp;
     if (tg) { tg.ready(); tg.expand(); }
@@ -377,7 +182,10 @@
       if (h) {
         heroTitle.textContent = `🌟 Eng ko‘p ko‘rilgan: ${h.name}`;
         heroSub.textContent = `Kod #${h.code} • ${h.genre || "Kino"} • ${h.parts_count || 1} qism`;
+        const heroPoster = String(h.poster_url || defaultPoster || "").trim();
+        heroEl.style.backgroundImage = heroPoster ? `linear-gradient(90deg,#080d19 0%,#101b30df 48%,#101b3040 100%),url("${heroPoster.replace(/"/g, "")}")` : "";
         heroEl.onclick = () => openDetail(h.code);
+        document.getElementById("heroOpenBtn").onclick = (ev) => { ev.stopPropagation(); openDetail(h.code); };
       }
 
       if (!list.length) {
@@ -387,6 +195,8 @@
       }
 
       statusEl.textContent = `Topildi: ${list.length} ta kino`;
+      document.getElementById("catalogCount").textContent = `${list.length} ta natija`;
+      document.getElementById("catalogHeading").textContent = activeTab === "saved" ? "Saqlangan kinolar" : activeSection === "popular" ? "Ommabop kinolar" : activeSection === "new" ? "Yangi kinolar" : "Kino katalogi";
 
       grid.innerHTML = list.map(m => {
         const poster = String(m.poster_url || defaultPoster || "").trim();
