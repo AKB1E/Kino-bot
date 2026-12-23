@@ -26,7 +26,7 @@ from telegram.ext import (
 
 from config import BOT_TOKEN, ADMIN_ID
 from database import (
-    init_database, save_user, get_movies, get_top_movies,
+    init_database, save_user, get_movies, get_movie_part, get_top_movies,
     save_movies_to_db, append_movies_to_db, update_movie_caption_in_db,
     update_movie_poster, delete_movie_from_db,
     get_all_user_ids, get_detailed_stats, get_channels_by_type, add_channel_to_db,
@@ -270,6 +270,57 @@ async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE,
     return False
 
 
+async def send_movie_part(update: Update, context: ContextTypes.DEFAULT_TYPE, code: str, part_index: int = 0):
+    chat_id = update.effective_chat.id
+    bot_username = await get_bot_username(context)
+    m, total = get_movie_part(code, part_index=part_index, count_view=True)
+    if not m:
+        await context.bot.send_message(chat_id=chat_id, text="❌ Bunday kodli kino topilmadi.")
+        return
+
+    current_idx = min(max(0, int(part_index or 0)), total - 1)
+    caption_lines = [
+        f"🎬 <b>{esc(m['name'])}</b>",
+        f"🔢 Kod: <code>{esc(m['code'])}</code>" + (f" • 🎞 {current_idx + 1}/{total}-qism" if total > 1 else ""),
+        f"👁 Ko'rildi: {m['views']} marta • @{bot_username}",
+    ]
+    full_caption = "\n".join(caption_lines)
+
+    keyboard = []
+    if current_idx + 1 < total:
+        cb = f"part:{m['code']}:{current_idx + 1}"
+        if len(cb.encode("utf-8")) <= 64:
+            keyboard.append([InlineKeyboardButton(f"⏭ Keyingi qism ({current_idx + 2}-qism)", callback_data=cb)])
+    markup = InlineKeyboardMarkup(keyboard) if keyboard else None
+
+    m_type, f_id = m["media_type"], m["file_id"]
+    try:
+        if m_type == "video":
+            await context.bot.send_video(chat_id=chat_id, video=f_id, caption=full_caption, parse_mode="HTML", reply_markup=markup)
+        elif m_type == "photo":
+            await context.bot.send_photo(chat_id=chat_id, photo=f_id, caption=full_caption, parse_mode="HTML", reply_markup=markup)
+        elif m_type == "document":
+            await context.bot.send_document(chat_id=chat_id, document=f_id, caption=full_caption, parse_mode="HTML", reply_markup=markup)
+        else:
+            await context.bot.send_message(chat_id=chat_id, text=full_caption, parse_mode="HTML", reply_markup=markup)
+    except TelegramError as e:
+        logger.error(f"Kino yuborishda xato (kod {m['code']}): {e}")
+        await context.bot.send_message(chat_id=chat_id, text="⚠️ Faylni yuborib bo'lmadi.")
+
+
+async def next_part_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    if not query or not query.data:
+        return
+    _, code, idx_str = query.data.split(":", 2)
+    idx = max(0, int(idx_str))
+    if not await check_subscription(update, context, pending=f"movie_{code}_p{idx + 1}"):
+        await query.answer("📢 Avval kanalga a'zo bo'ling.")
+        return
+    await query.answer("⏭ Keyingi qism...")
+    await send_movie_part(update, context, code, idx)
+
+
 async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     pending = query.data.split(":", 1)[1].strip() if ":" in query.data else None
@@ -287,11 +338,19 @@ async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         pass
 
     if pending:
+        m_part = re.fullmatch(r"(?:movie_)?(.+)_p(\d+)", pending)
+        if m_part:
+            code = m_part.group(1).strip()
+            idx = max(0, int(m_part.group(2)) - 1)
+            if get_movies(code, count_view=False):
+                await send_movie_part(update, context, code, idx)
+                return
+
         code = pending[6:].strip() if pending.startswith("movie_") else pending
-        movies = get_movies(code) or (get_movies(pending) if code != pending else [])
-        if movies:
-            await send_movies_to_user(update, context, movies)
+        if get_movies(code, count_view=False):
+            await send_movie_part(update, context, code, 0)
             return
+
     await say(update, context, "✅ Endi kino <b>kodini</b> yuboring 👇", parse_mode="HTML")
 
 
@@ -341,41 +400,6 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         logger.error(f"Kanal postini saqlashda xatolik: {e}")
 
 
-async def send_movies_to_user(update: Update, context: ContextTypes.DEFAULT_TYPE, movies):
-    chat_id = update.effective_chat.id
-    bot_username = await get_bot_username(context)
-
-    for idx, m in enumerate(movies):
-        m_type = m["media_type"]
-        f_id = m["file_id"]
-
-        extra = (
-            f"\n\n🎬 <b>Nomi:</b> {esc(m['name'])}\n"
-            f"🔢 <b>Kodi:</b> <code>{esc(m['code'])}</code>\n"
-            f"👁 <b>Ko'rildi:</b> {m['views']} marta\n"
-            f"🤖 <b>Botimiz:</b> @{bot_username}"
-        )
-        raw = (m["caption"] or "").strip()
-        original = esc(raw[: (3500 if m_type == "text" else 600)])
-        full_caption = (original + extra) if original else extra.lstrip("\n")
-
-        try:
-            if m_type == "video":
-                await context.bot.send_video(chat_id=chat_id, video=f_id, caption=full_caption, parse_mode="HTML")
-            elif m_type == "photo":
-                await context.bot.send_photo(chat_id=chat_id, photo=f_id, caption=full_caption, parse_mode="HTML")
-            elif m_type == "document":
-                await context.bot.send_document(chat_id=chat_id, document=f_id, caption=full_caption, parse_mode="HTML")
-            else:
-                await context.bot.send_message(chat_id=chat_id, text=full_caption, parse_mode="HTML")
-        except TelegramError as e:
-            logger.error(f"Kino yuborishda xato (kod {m['code']}): {e}")
-            await context.bot.send_message(chat_id=chat_id, text="⚠️ Fayllardan birini yuborib bo'lmadi.")
-
-        if idx < len(movies) - 1:
-            await asyncio.sleep(0.3)
-
-
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     referrer_id = 0
@@ -383,25 +407,34 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if context.args:
         arg = context.args[0].strip()
 
-        candidates = []
-        if arg.startswith("movie_") and len(arg) > 6:
-            candidates.append(arg[6:].strip())
-        candidates.append(arg)
-
         matched_code = None
-        for code in candidates:
-            if code and len(code) <= 64 and get_movies(code, count_view=False):
-                matched_code = code
-                break
+        start_part_index = 0
+
+        m_part = re.fullmatch(r"movie_(.+)_p(\d+)", arg)
+        if m_part:
+            code_try = m_part.group(1).strip()
+            idx_try = max(0, int(m_part.group(2)) - 1)
+            if code_try and len(code_try) <= 64 and get_movies(code_try, count_view=False):
+                matched_code = code_try
+                start_part_index = idx_try
+
+        if not matched_code:
+            candidates = []
+            if arg.startswith("movie_") and len(arg) > 6:
+                candidates.append(arg[6:].strip())
+            candidates.append(arg)
+            for code in candidates:
+                if code and len(code) <= 64 and get_movies(code, count_view=False):
+                    matched_code = code
+                    break
 
         if matched_code:
             save_user(user)
             context.user_data["saved"] = True
-            if not await check_subscription(update, context, pending=matched_code):
+            pending_param = f"movie_{matched_code}_p{start_part_index + 1}" if start_part_index > 0 else matched_code
+            if not await check_subscription(update, context, pending=pending_param):
                 return
-            movies = get_movies(matched_code)
-            if movies:
-                await send_movies_to_user(update, context, movies)
+            await send_movie_part(update, context, matched_code, start_part_index)
             return
 
         if arg.isdigit() and int(arg) != user.id:
@@ -1149,13 +1182,12 @@ async def top_movie_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await query.answer("📢 Avval kanalga a'zo bo'ling.")
         return
 
-    movies = get_movies(code)
-    if not movies:
+    if not get_movies(code, count_view=False):
         await query.answer("❌ Kino topilmadi.", show_alert=True)
         return
 
     await query.answer("🎬 Yuborilmoqda...")
-    await send_movies_to_user(update, context, movies)
+    await send_movie_part(update, context, code, 0)
 
 
 async def cancel_conversation(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1261,12 +1293,11 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("❓ Kinoni topish uchun uning kodini yuboring.")
         return
 
-    movies = get_movies(text) if len(text) <= 64 else []
-    if not movies:
+    if len(text) > 64 or not get_movies(text, count_view=False):
         await update.message.reply_text("❌ <b>Bunday kodli kino topilmadi.</b>", parse_mode="HTML")
         return
 
-    await send_movies_to_user(update, context, movies)
+    await send_movie_part(update, context, text, 0)
 
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
@@ -1420,6 +1451,7 @@ def build_application():
     application.add_handler(CallbackQueryHandler(refresh_stats_callback, pattern=r"^refresh_stats$"))
     application.add_handler(CallbackQueryHandler(movie_stats_callback, pattern=r"^movie_stats$"))
     application.add_handler(CallbackQueryHandler(top_movie_callback, pattern=r"^top_movie:.+$"))
+    application.add_handler(CallbackQueryHandler(next_part_callback, pattern=r"^part:[^:]+:\d+$"))
     application.add_handler(CallbackQueryHandler(check_sub_callback, pattern=r"^check_sub(:.*)?$"))
 
     application.add_handler(ChatJoinRequestHandler(join_request_handler))
