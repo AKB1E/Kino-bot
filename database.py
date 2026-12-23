@@ -501,3 +501,111 @@ def remove_admin_from_db(user_id):
     finally:
         conn.close()
         
+
+
+def init_favorites_table():
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS user_favorites (
+                    user_id BIGINT NOT NULL,
+                    movie_code TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (user_id, movie_code)
+                );
+            """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS user_watch_history (
+                    user_id BIGINT NOT NULL,
+                    movie_code TEXT NOT NULL,
+                    part_num INTEGER NOT NULL DEFAULT 1,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (user_id, movie_code, part_num)
+                );
+            """)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_user_favorites(user_id):
+    init_favorites_table()
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT movie_code FROM user_favorites WHERE user_id = %s ORDER BY created_at DESC;",
+                (int(user_id),),
+            )
+            return [str(r["movie_code"]) for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def toggle_user_favorite(user_id, movie_code):
+    init_favorites_table()
+    code = str(movie_code).strip()
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM user_favorites WHERE user_id = %s AND movie_code = %s;",
+                (int(user_id), code),
+            )
+            exists = cur.fetchone() is not None
+            if exists:
+                cur.execute(
+                    "DELETE FROM user_favorites WHERE user_id = %s AND movie_code = %s;",
+                    (int(user_id), code),
+                )
+                saved = False
+            else:
+                cur.execute(
+                    "INSERT INTO user_favorites (user_id, movie_code) VALUES (%s, %s) ON CONFLICT DO NOTHING;",
+                    (int(user_id), code),
+                )
+                saved = True
+        conn.commit()
+        return saved
+    finally:
+        conn.close()
+
+
+def get_user_watched(user_id):
+    init_favorites_table()
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT movie_code, part_num FROM user_watch_history WHERE user_id = %s;",
+                (int(user_id),),
+            )
+            out = {}
+            for r in cur.fetchall():
+                out.setdefault(str(r["movie_code"]), []).append(int(r["part_num"]))
+            for k in out:
+                out[k] = sorted(set(out[k]))
+            return out
+    finally:
+        conn.close()
+
+
+def mark_user_watched(user_id, movie_code, part_num):
+    init_favorites_table()
+    code = str(movie_code).strip()
+    p = max(1, int(part_num or 1))
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO user_watch_history (user_id, movie_code, part_num, updated_at)
+                VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
+                ON CONFLICT (user_id, movie_code, part_num) DO UPDATE SET updated_at = CURRENT_TIMESTAMP;
+                """,
+                (int(user_id), code, p),
+            )
+        conn.commit()
+    finally:
+        conn.close()

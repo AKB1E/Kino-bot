@@ -1381,8 +1381,16 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
 
 
 class HealthHandler(BaseHTTPRequestHandler):
-    def _respond(self, with_body):
-        status, headers, body = respond(self.path, self.headers.get("Range"))
+    def _respond(self, with_body, method="GET"):
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        req_body = self.rfile.read(length) if length > 0 else b""
+        status, headers, body = respond(
+            self.path,
+            self.headers.get("Range"),
+            method=method,
+            body_bytes=req_body,
+            init_data_header=self.headers.get("X-Telegram-Init-Data", ""),
+        )
         self.send_response(status)
         for k, v in headers.items():
             self.send_header(k, v)
@@ -1392,10 +1400,16 @@ class HealthHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_GET(self):
-        self._respond(True)
+        self._respond(True, "GET")
+
+    def do_POST(self):
+        self._respond(True, "POST")
+
+    def do_OPTIONS(self):
+        self._respond(False, "OPTIONS")
 
     def do_HEAD(self):
-        self._respond(False)
+        self._respond(False, "HEAD")
 
     def log_message(self, *args):
         pass
@@ -1425,15 +1439,32 @@ async def run_webhook_mode(application: Application):
     secret = webhook_secret()
 
     class SiteHandler(tornado.web.RequestHandler):
-        async def get(self):
-            status, headers, body = await asyncio.to_thread(respond, self.request.uri, self.request.headers.get("Range"))
+        async def _handle(self, method):
+            status, headers, body = await asyncio.to_thread(
+                respond,
+                self.request.uri,
+                self.request.headers.get("Range"),
+                method,
+                self.request.body or b"",
+                self.request.headers.get("X-Telegram-Init-Data", ""),
+            )
             self.set_status(status)
             for k, v in headers.items():
                 self.set_header(k, v)
-            self.write(body)
+            if method != "HEAD":
+                self.write(body)
+
+        async def get(self):
+            await self._handle("GET")
+
+        async def post(self):
+            await self._handle("POST")
+
+        async def options(self):
+            await self._handle("OPTIONS")
 
         async def head(self):
-            self.set_status(200)
+            await self._handle("HEAD")
 
     class TelegramHandler(tornado.web.RequestHandler):
         async def post(self):

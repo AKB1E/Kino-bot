@@ -3,346 +3,375 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tarjima Kinolar — Kino olami</title>
+  <title>Tarjima Kinolar — Web App</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-  :root{color-scheme:dark;--bg:#080b14;--panel:#111827;--panel2:#182338;--gold:#f5bd55;--gold2:#ffe0a0;--muted:#9aa8bd;--line:#ffffff13;--safe:env(safe-area-inset-bottom,0px)}
-  *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;padding:0 0 calc(88px + var(--safe));overflow-x:hidden;background:radial-gradient(ellipse at 50% -15%,#263b69 0,#111a2c 35%,var(--bg) 75%);color:#f8fafc;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}button,input{font:inherit}button{cursor:pointer}#snow{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:.5}.app{position:relative;z-index:2;width:min(100%,1080px);margin:auto;padding:16px 15px 25px}
-  .brand-head{display:flex;align-items:center;gap:11px;padding:4px 1px 18px}.brand-mark{width:45px;height:45px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#ffe2a0,#d58b25);color:#17120a;font-size:23px;box-shadow:0 8px 26px #e9a52b38}.brand-copy{display:flex;flex-direction:column;gap:3px}.brand-copy strong{font-size:13px;letter-spacing:1.35px;color:var(--gold2)}.brand-copy span{font-size:11px;color:#a8b5ca}.settings-btn{margin-left:auto;width:40px;height:40px;border:1px solid var(--line);border-radius:14px;background:#ffffff0b;color:white;font-size:17px}.settings-panel{position:absolute;right:15px;top:65px;z-index:30;width:min(330px,calc(100% - 30px));padding:14px;border:1px solid #ffffff20;border-radius:18px;background:#111b2df5;box-shadow:0 20px 60px #0009}.settings-panel[hidden]{display:none}.settings-title{font-size:13px;font-weight:800;color:var(--gold2)}.setting-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}.setting-row input{accent-color:var(--gold);width:19px;height:19px}.settings-note{padding-top:10px;color:var(--muted);font-size:10px}
-  .welcome{display:flex;justify-content:space-between;align-items:end;margin:2px 1px 12px}.welcome h1{font-size:23px;line-height:1.15;margin:0;font-weight:850;letter-spacing:-.7px}.welcome p{margin:6px 0 0;color:var(--muted);font-size:12px}.live-tag{border:1px solid #f5bd5540;background:#f5bd5512;color:var(--gold2);border-radius:30px;padding:6px 10px;font-size:10px;font-weight:800;white-space:nowrap}
-  .search-wrap{position:relative;display:flex;align-items:center;margin:0 0 13px}.search-icon{position:absolute;left:15px;font-size:15px;opacity:.75}.search{width:100%;height:48px;padding:0 44px;border:1px solid #ffffff17;border-radius:16px;background:#121c2fe8;color:white;font-size:13px;outline:none;box-shadow:0 8px 25px #0002}.search:focus{border-color:#f5bd5580;box-shadow:0 0 0 3px #f5bd5518}.clear-btn{position:absolute;right:9px;width:29px;height:29px;border:0;border-radius:50%;background:#ffffff18;color:white;display:none}.clear-btn.visible{display:grid;place-items:center}
-  .top-bar{display:flex;gap:7px;overflow:auto;margin:0 -15px 15px;padding:0 15px 4px;scrollbar-width:none}.top-bar::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}.pill-btn{flex:none;border:1px solid var(--line);background:#ffffff09;color:#c4cede;border-radius:30px;padding:9px 14px;font-size:11px;font-weight:750}.pill-btn.active{background:linear-gradient(135deg,#ffdb91,#d99a37);border-color:transparent;color:#17130c;box-shadow:0 5px 18px #d99a3730}.chips{display:flex;gap:7px;overflow:auto;padding:1px 0 8px;scrollbar-width:none}.chip{flex:none;border:1px solid #ffffff12;background:#ffffff08;color:#aebbd0;padding:7px 12px;border-radius:30px;font-size:10px;font-weight:700;white-space:nowrap}.chip.active{color:var(--gold2);border-color:#f5bd5570;background:#f5bd5518}.filter-label{font-size:10px;font-weight:800;color:#71819b;letter-spacing:1px;text-transform:uppercase;margin:8px 1px 4px}
-  .hero{position:relative;min-height:205px;display:flex;align-items:end;overflow:hidden;margin:13px 0 22px;padding:18px;border-radius:23px;border:1px solid #ffffff1a;background:linear-gradient(90deg,#0b1222 0%,#101b30cc 53%,#101b3040 100%),linear-gradient(0deg,#090e1a 0%,transparent 80%);background-size:cover;background-position:center 30%;box-shadow:0 16px 40px #0005;isolation:isolate}.hero:before{content:' ';position:absolute;inset:0;background:linear-gradient(0deg,#080d19 0%,transparent 70%);z-index:-1}.hero:after{content:'FEATURED';position:absolute;top:14px;left:16px;padding:5px 9px;border-radius:7px;background:#f5bd55;color:#17130c;font-size:9px;font-weight:900;letter-spacing:1px}.hero>div{max-width:75%}.hero h2{font-size:21px;line-height:1.15;margin:0 0 7px;font-weight:850;text-shadow:0 2px 12px #000}.hero p{font-size:11px;color:#c2ccdc;margin:0 0 13px}.hero-btn{border:0;border-radius:11px;padding:10px 15px;background:linear-gradient(135deg,#ffe0a0,#d89532);color:#1a140a;font-size:11px;font-weight:900;box-shadow:0 7px 20px #d99a3740}.hero .hero-btn{position:relative;z-index:2}.status{font-size:11px;color:#8392aa;margin:13px 2px 10px}.section-heading{display:flex;align-items:center;justify-content:space-between;margin:18px 1px 11px}.section-heading strong{font-size:15px;letter-spacing:-.2px}.section-heading span{font-size:10px;color:#8493aa}
-  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}.card{min-width:0;overflow:hidden;border:1px solid #ffffff12;border-radius:15px;background:linear-gradient(155deg,#17243a,#101827);box-shadow:0 7px 20px #0002;cursor:pointer;transition:transform .2s,border-color .2s}.card:active{transform:scale(.975)}.poster-wrap{position:relative;width:100%;aspect-ratio:2/3;overflow:hidden;background:linear-gradient(145deg,#283b5c,#111a2a)}.poster-img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s,transform .45s}.poster-img.loaded{opacity:1}.card:hover .poster-img{transform:scale(1.04)}.poster-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#cbd5e1;font-size:11px;font-weight:800;line-height:1.4;background:radial-gradient(circle at 50% 35%,#354c70,#111a2b 75%)}.poster-fallback:before{content:'🎬';display:block;font-size:22px;margin-bottom:8px}.badge{position:absolute;top:7px;left:7px;z-index:2;padding:4px 7px;border:1px solid #f5bd5540;border-radius:7px;background:#080d1bd9;color:#ffdc99;font-size:9px;font-weight:850;backdrop-filter:blur(8px)}.info{padding:9px 8px 10px}.title{font-size:11px;font-weight:750;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:29px}.meta{font-size:9px;color:#8796ad;margin-top:5px}.empty-state{grid-column:1/-1;padding:35px 16px;border:1px dashed #ffffff25;border-radius:17px;text-align:center;color:#aab8cc;font-size:12px;line-height:1.7}
-  .bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;justify-content:center;gap:10px;padding:9px 14px calc(9px + var(--safe));border-top:1px solid #ffffff13;background:#080d19eF;backdrop-filter:blur(18px)}.nav-btn{min-width:130px;border:0;border-radius:13px;background:transparent;color:#8391a8;padding:10px 17px;font-size:11px;font-weight:800}.nav-btn.active{background:#f5bd5518;color:var(--gold2)}.modal{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;background:#000b;backdrop-filter:blur(8px)}.modal.open{display:flex}.sheet{width:100%;max-height:91vh;overflow:auto;padding:19px 17px calc(24px + var(--safe));border:1px solid #ffffff1b;border-radius:25px 25px 0 0;background:linear-gradient(155deg,#1b2a43,#0b1220);box-shadow:0 -15px 60px #0008;animation:rise .25s ease}@keyframes rise{from{transform:translateY(25px);opacity:.5}to{transform:none;opacity:1}}.sheet-head{display:flex;justify-content:space-between;align-items:start;gap:12px}.sheet h3{font-size:19px;line-height:1.2;margin:0 0 6px}.sheet-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.detail-layout{display:grid;grid-template-columns:112px 1fr;gap:14px;margin:16px 0 9px}.detail-poster{width:112px;aspect-ratio:2/3;object-fit:cover;border-radius:13px;background:#26395e}.detail-description{font-size:12px;line-height:1.6;color:#b5c1d3}.parts-grid{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 17px}.part-btn{border:1px solid #ffffff18;background:#ffffff0d;color:#f5d99f;border-radius:9px;padding:8px 12px;font-size:11px;font-weight:800}
-  @media(min-width:650px){.app{padding:22px 25px 35px}.grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:15px}.hero{min-height:290px;padding:25px}.hero h2{font-size:29px}.hero>div{max-width:55%}.welcome h1{font-size:28px}.title{font-size:13px}.info{padding:11px}.top-bar{margin-left:0;padding-left:0}.bottom-nav{gap:30px}.nav-btn{min-width:160px}}@media(max-width:360px){.grid{gap:7px}.app{padding-left:10px;padding-right:10px}.title{font-size:10px}.info{padding:7px 6px}}
+    :root{
+      --bg:#090b12;--card:#141926;--card2:#1c2336;--ink:#f8fafc;--muted:#9aa6bd;
+      --accent:#ff8a00;--accent2:#ffb84d;--gold:#f5bd55;--line:#ffffff16;
+      --safe:env(safe-area-inset-bottom,0px)
+    }
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;padding:0 0 calc(84px + var(--safe));background:radial-gradient(circle at 50% -10%,#251d3a 0%,#0d111c 45%,var(--bg) 100%);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+    button,input{font:inherit}button{cursor:pointer}
+    .splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(circle at 50% 35%,#1d2b52,#070a12 75%);transition:opacity .35s}
+    .splash.hide{opacity:0;pointer-events:none}
+    .tree{font-size:74px;filter:drop-shadow(0 0 28px #ff8a0066)}
+    .skip-btn{position:fixed;right:16px;bottom:calc(20px + var(--safe));border:1px solid #ffffff2b;background:#ffffff14;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700}
+    .app{width:min(100%,1100px);margin:auto;padding:12px 14px 24px}
+    .topbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+    .pill{border:1px solid var(--line);background:#171c2b;color:#fff;border-radius:14px;padding:9px 13px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+    .pill.gold{background:linear-gradient(135deg,#ffd57e,#e09826);color:#171209;border:0}
+    .pill.active{border-color:var(--accent);background:#ff8a0022;color:#ffbe6b}
+    .icon-btn{margin-left:auto;width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:#171c2b;color:#ff6b8b;font-size:16px}
+    .search-box{position:relative;display:flex;align-items:center;margin-bottom:12px}
+    .search-box input{width:100%;height:46px;padding:0 42px 0 38px;border-radius:15px;border:1px solid #ff8a0055;background:#141926;color:#fff;outline:none;font-size:14px}
+    .search-ico{position:absolute;left:13px;opacity:.75}
+    .clear-x{position:absolute;right:10px;width:28px;height:28px;border-radius:50%;border:0;background:#ffffff1a;color:#fff;display:none}
+    .clear-x.show{display:grid;place-items:center}
+    .cat-strip{display:flex;gap:10px;overflow:auto;padding:2px 0 12px;scrollbar-width:none}.cat-strip::-webkit-scrollbar{display:none}
+    .cat-item{flex:none;width:66px;display:flex;flex-direction:column;align-items:center;gap:6px;background:0;border:0;color:#cbd5e1;font-size:11px;font-weight:600}
+    .cat-tile{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:24px;background:#181e2e;border:1px solid var(--line)}
+    .cat-item.active .cat-tile{border-color:var(--accent);box-shadow:0 0 0 2px #ff8a0033}
+    .seg{display:flex;gap:8px;margin-bottom:12px}
+    .seg button{flex:1;padding:9px 10px;border-radius:12px;border:1px solid var(--line);background:#141926;color:#cbd5e1;font-size:12px;font-weight:700}
+    .seg button.active{background:#ff8a00;color:#120d06;border-color:transparent}
+    .spotlight{position:relative;border-radius:22px;overflow:hidden;border:1px solid #ffffff1c;background:#121829;padding:16px;display:grid;grid-template-columns:1.25fr .85fr;gap:14px;align-items:center;margin-bottom:18px;min-height:205px}
+    .spot-tag{display:inline-flex;align-items:center;gap:6px;background:#ffffff18;backdrop-filter:blur(6px);padding:5px 10px;border-radius:999px;font-size:11px;font-weight:700}
+    .spotlight h2{margin:10px 0 6px;font-size:21px;line-height:1.15}
+    .spot-meta{font-size:12px;color:#dbe4f3;margin-bottom:12px}
+    .spot-poster{width:100%;aspect-ratio:2/3;max-height:185px;object-fit:cover;border-radius:14px;box-shadow:0 12px 30px #0009}
+    .dots{display:flex;justify-content:center;gap:6px;margin:-8px 0 16px}
+    .dot{width:7px;height:7px;border-radius:99px;background:#ffffff30;border:0;padding:0}.dot.active{width:20px;background:var(--accent)}
+    .sec-head{display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px}
+    .sec-head h3{margin:0;font-size:16px}.sec-head span{font-size:12px;color:var(--muted)}
+    .h-row{display:flex;gap:10px;overflow:auto;padding-bottom:8px;scrollbar-width:none}.h-row::-webkit-scrollbar{display:none}
+    .col-card{flex:0 0 165px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card);cursor:pointer}
+    .col-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:2px;height:96px}
+    .col-thumbs img{width:100%;height:100%;object-fit:cover;background:#1e263b}
+    .col-info{padding:9px}.col-info strong{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.col-info small{color:var(--muted);font-size:11px}
+    .country-chip{flex:none;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border-radius:12px;border:1px solid var(--line);background:#151b2b;color:#fff;font-size:12px;font-weight:700}
+    .country-chip.active{border-color:var(--accent);background:#ff8a0022}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    @media(min-width:680px){.grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}}
+    .card{border-radius:15px;overflow:hidden;border:1px solid var(--line);background:var(--card);cursor:pointer}
+    .poster-box{position:relative;aspect-ratio:2/3;background:#182033}
+    .poster-box img{width:100%;height:100%;object-fit:cover;display:block}
+    .badge{position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:7px;background:#090d16d9;color:var(--gold);font-size:10px;font-weight:800}
+    .card-body{padding:8px}.card-title{font-size:12px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:31px}
+    .card-sub{font-size:10px;color:var(--muted);margin-top:4px}
+    .modal{position:fixed;inset:0;z-index:80;display:none;align-items:flex-end;background:#000b;backdrop-filter:blur(6px)}
+    .modal.open{display:flex}
+    .sheet{width:100%;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;background:linear-gradient(180deg,#1a2236,#0c101b);border:1px solid var(--line);padding:16px 16px calc(24px + var(--safe))}
+    .detail-top{display:grid;grid-template-columns:118px 1fr;gap:14px}
+    .detail-top img{width:118px;aspect-ratio:2/3;object-fit:cover;border-radius:14px}
+    .chips-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+    .tag{padding:4px 9px;border-radius:8px;background:#ffffff14;font-size:11px;color:#dbe4f3}
+    .ep-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-bottom:14px}
+    .ep{position:relative;padding:10px 0;border-radius:10px;border:1px solid var(--line);background:#151c2e;color:#fff;font-weight:700;font-size:12px}
+    .ep.watched::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:#ff3b5c}
+    .toast{position:fixed;left:50%;bottom:calc(82px + var(--safe));transform:translateX(-50%) translateY(20px);z-index:120;background:#132a1e;color:#9ff7c4;border:1px solid #34d39955;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:.25s}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    .bnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:space-around;padding:8px 12px calc(8px + var(--safe));background:#0a0e18f2;backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+    .bnav button{border:0;background:0;color:var(--muted);font-size:12px;font-weight:700;padding:8px 16px;border-radius:12px}
+    .bnav button.active{background:#ff8a0022;color:var(--accent2)}
   </style>
 </head>
 <body>
-  <canvas id="snow"></canvas>
-  <audio id="bgMusic" src="./music.mp3" loop preload="none"></audio>
+  <div id="splash" class="splash">
+    <div class="tree">🎄</div>
+    <div style="font-size:22px;font-weight:900;letter-spacing:.5px">Tarjima Kinolar</div>
+    <button id="skipSplash" class="skip-btn" type="button">O‘tkazib yuborish ›</button>
+  </div>
 
   <div class="app">
-    <header class="brand-head"><div class="brand-mark">🎬</div><div class="brand-copy"><strong>TARJIMA KINOLAR</strong><span>Kino olamiga xush kelibsiz</span></div><button id="settingsBtn" class="settings-btn" type="button" aria-label="Sozlamalar">⚙️</button></header>
-    <div id="settingsPanel" class="settings-panel" hidden><div class="settings-title">Ko‘rinish sozlamalari</div><label class="setting-row"><span>❄️ Qor effekti</span><input id="snowToggle" type="checkbox" checked></label><label class="setting-row"><span>🎵 Fon musiqasi</span><input id="musicToggle" type="checkbox"></label><div class="settings-note">Musiqa faqat o‘zingiz yoqqaningizda ijro etiladi.</div></div>
-    <div class="welcome"><div><h1>Kino tanlang.<br>Kayfiyatni toping.</h1><p>Sevimli filmlaringiz bir joyda</p></div><span class="live-tag">● ONLINE KATALOG</span></div>
-    <div class="search-wrap"><span class="search-icon">⌕</span><input id="q" class="search" type="text" placeholder="Kino nomi yoki kodini qidiring..." autocomplete="off"/><button id="clearBtn" class="clear-btn" type="button">×</button></div>
-    <div class="top-bar"><button class="pill-btn active" data-section="all" type="button">✦ Barchasi</button><button class="pill-btn" data-section="popular" type="button">🔥 Ommabop</button><button class="pill-btn" data-section="new" type="button">✨ Yangi qo‘shilgan</button><button id="musicBtn" class="pill-btn" type="button">🎵 Musiqa: OFF</button></div>
-    <div class="filter-label">Janr bo‘yicha</div><div id="genres" class="chips"><button class="chip active" data-genre="">Barchasi</button></div>
-    <div class="filter-label">Davlat bo‘yicha</div><div id="countries" class="chips"><button class="chip active" data-country="">🌍 Barchasi</button></div>
-    <div id="hero" class="hero"><div><h2 id="heroTitle">Siz uchun tanlangan kino</h2><p id="heroSub">Eng sara kinolar shu yerda</p><button id="heroOpenBtn" class="hero-btn" type="button">▶ Tomosha qilish</button></div></div>
-    <div class="section-heading"><strong id="catalogHeading">Kino katalogi</strong><span id="catalogCount"></span></div><div id="status" class="status">Kinolar yuklanmoqda...</div><div id="grid" class="grid"></div>
+    <div class="topbar">
+      <button class="pill gold" data-reset="1" type="button">☰ Bo‘limlar</button>
+      <button class="pill" data-type="movie" type="button">🎬 Kinolar</button>
+      <button class="pill" id="randomBtn" type="button">🎲 Tasodifiy</button>
+      <button class="pill" id="musicToggleBtn" type="button">🎵 Musiqa</button>
+      <button class="icon-btn" id="favTabBtn" type="button" title="Saqlanganlar">♥</button>
+    </div>
+    <audio id="bgMusic" src="./music.mp3" loop preload="none"></audio>
+
+    <div class="search-box">
+      <span class="search-ico">🔍</span>
+      <input id="q" type="search" placeholder="Kino nomi yoki kodi..." autocomplete="off" />
+      <button id="clearQ" class="clear-x" type="button">×</button>
+    </div>
+
+    <div id="catStrip" class="cat-strip"></div>
+
+    <div class="seg">
+      <button class="active" data-media="all" type="button">Hammasi</button>
+      <button data-media="movie" type="button">Filmlar</button>
+      <button data-media="series" type="button">Seriallar</button>
+    </div>
+
+    <div id="spotlight" class="spotlight"></div>
+    <div id="dots" class="dots"></div>
+
+    <div class="sec-head"><h3>📚 Kolleksiyalar</h3><span id="colCount"></span></div>
+    <div id="collections" class="h-row"></div>
+
+    <div class="sec-head"><h3>🌍 Davlatlar</h3><span id="countryCount"></span></div>
+    <div id="countries" class="h-row"></div>
+
+    <div class="sec-head"><h3 id="catalogTitle">Eng oxirgi chiqqanlar</h3><span id="catalogCount">Yuklanmoqda...</span></div>
+    <div id="grid" class="grid"></div>
   </div>
-  <div class="bottom-nav"><button class="nav-btn active" data-tab="catalog" type="button">⌂ Katalog</button><button class="nav-btn" data-tab="saved" type="button">♡ Saqlanganlar</button></div>
-  <div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div id="sheet" class="sheet"></div></div>
+
+  <div class="bnav">
+    <button class="active" data-tab="home" type="button">⌂ Asosiy</button>
+    <button data-tab="saved" type="button">♡ Saqlangan</button>
+  </div>
+
+  <div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
+    <div id="sheet" class="sheet"></div>
+  </div>
+  <div id="toast" class="toast"></div>
+
   <script>
+    const BOT_USERNAME = "tarjimakinolar15_bot";
     const tg = window.Telegram?.WebApp;
     if (tg) { tg.ready(); tg.expand(); }
+    const initData = tg?.initData || "";
 
-    const API_BASE_URL = "";
-    const BOT_USERNAME = "tarjimakinolar15_bot";
-    const CACHE_KEY = "kino_cache_v2";
-    const CACHE_TTL = 5 * 60 * 1000; // 5 daqiqa kesh (API va DB limitini tejaydi)
+    const CATS = [
+      {id:"all",label:"Asosiy",ico:"🏠"},{id:"popular",label:"Ommabop",ico:"🔥"},
+      {id:"new",label:"Yangi",ico:"🆕"},{id:"serial",label:"Seriallar",ico:"📺"},
+      {id:"multfilm",label:"Multfilm",ico:"🧸"},{id:"anime",label:"Anime",ico:"🌸"},
+      {id:"jangari",label:"Jangari",ico:"⚔️"},{id:"komediya",label:"Komediya",ico:"😂"},
+      {id:"drama",label:"Drama",ico:"🎭"},{id:"fantastika",label:"Fantastika",ico:"🚀"},
+      {id:"ujas",label:"Qo‘rqinchili",ico:"👻"},{id:"tarixiy",label:"Tarixiy",ico:"🏛️"}
+    ];
+    const FLAGS = {"aqsh":"🇺🇸","uzbekiston":"🇺🇿","o‘zbekiston":"🇺🇿","turkiya":"🇹🇷","hindiston":"🇮🇳","janubiy koreya":"🇰🇷","rossiya":"🇷🇺","buyuk britaniya":"🇬🇧","fransiya":"🇫🇷","yaponiya":"🇯🇵"};
 
-    const grid = document.getElementById("grid");
-    const statusEl = document.getElementById("status");
-    const qInput = document.getElementById("q");
-    const clearBtn = document.getElementById("clearBtn");
-    const heroTitle = document.getElementById("heroTitle");
-    const heroSub = document.getElementById("heroSub");
-    const heroEl = document.getElementById("hero");
-    const modal = document.getElementById("modal");
-    const sheet = document.getElementById("sheet");
-    const bgMusic = document.getElementById("bgMusic");
-    const musicBtn = document.getElementById("musicBtn");
+    let movies = [], defaultPoster = "", activeCat = "all", activeMedia = "all", activeCountry = "", activeTab = "home", spotIdx = 0, spotTimer = null;
+    let saved = JSON.parse(localStorage.getItem("saved_codes") || "[]");
+    let watched = JSON.parse(localStorage.getItem("watched_eps") || "{}");
 
-    let allMovies = [];
-    let weeklyMovie = null;
-    let defaultPoster = "";
-    let activeSection = "all";
-    let activeGenre = "";
-    let activeCountry = "";
-    let activeTab = "catalog";
-    let savedCodes = JSON.parse(localStorage.getItem("saved_codes") || "[]");
-    let musicPlaying = false;
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const toast = msg => { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2600); };
 
-    function esc(text) {
-      return String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    function hideSplash(){ document.getElementById("splash").classList.add("hide"); }
+    document.getElementById("skipSplash").onclick = hideSplash;
+    setTimeout(hideSplash, 1800);
+
+    async function syncServer(payload){
+      if (!initData) return;
+      try {
+        await fetch("/api/user/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
+          body: JSON.stringify(payload),
+        });
+      } catch {}
     }
 
-    const norm = s => String(s || "")
-      .toLowerCase()
-      .replace(/[‘’ʻʼ`]/g, "'")
-      .replace(/[ʻʼ’‘]/g, "'")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    function splitMeta(value) {
-      return String(value || "").split(/[,;|/]/).map(v => v.trim()).filter(Boolean);
-    }
-
-    function buildFilterChips() {
-      const genres = [...new Set(allMovies.flatMap(m => splitMeta(m.genre)))].sort((a,b) => a.localeCompare(b, 'uz'));
-      const countries = [...new Set(allMovies.flatMap(m => splitMeta(m.country)))].sort((a,b) => a.localeCompare(b, 'uz'));
-      const genreBox = document.getElementById("genres");
-      const countryBox = document.getElementById("countries");
-      genreBox.innerHTML = `<button class="chip active" data-genre="">Barchasi</button>` + genres.map(g => `<button class="chip" data-genre="${esc(g)}">${esc(g)}</button>`).join("");
-      countryBox.innerHTML = `<button class="chip active" data-country="">🌍 Barchasi</button>` + countries.map(c => `<button class="chip" data-country="${esc(c)}">${esc(c)}</button>`).join("");
-      activeGenre = "";
-      activeCountry = "";
-    }
-
-    function openInBot(code, part = 1) {
+    function sendToBot(code, part = 1){
       const url = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(code)}${part > 1 ? "_p" + part : ""}`;
-      if (tg?.openTelegramLink) tg.openTelegramLink(url);
-      else window.open(url, "_blank");
+      if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank");
+      const key = String(code);
+      watched[key] = [...new Set([...(watched[key] || []), part])];
+      localStorage.setItem("watched_eps", JSON.stringify(watched));
+      syncServer({ action: "mark_watched", code: key, part });
+      toast("✅ Kino botga yuborildi — chatni oching");
     }
 
-    function toggleSave(code) {
-      const c = String(code);
-      savedCodes = savedCodes.includes(c) ? savedCodes.filter(x => x !== c) : [...savedCodes, c];
-      localStorage.setItem("saved_codes", JSON.stringify(savedCodes));
-      openDetail(c);
-      if (activeTab === "saved") render();
+    function renderCats(){
+      const el = document.getElementById("catStrip");
+      el.innerHTML = CATS.map(c => `<button class="cat-item ${activeCat===c.id?'active':''}" data-cat="${c.id}" type="button"><span class="cat-tile">${c.ico}</span>${c.label}</button>`).join("");
+      el.onclick = e => { const b = e.target.closest("[data-cat]"); if(!b) return; activeCat = b.dataset.cat; if(activeCat==="serial") activeMedia="series"; renderCats(); renderSeg(); renderAll(); };
     }
 
-    function closeModal() { modal.classList.remove("open"); }
+    function renderSeg(){
+      document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("active", b.dataset.media === activeMedia));
+    }
 
-    function openDetail(code) {
-      const m = allMovies.find(x => String(x.code) === String(code));
+    function getFiltered(){
+      const q = document.getElementById("q").value.trim().toLowerCase();
+      let list = activeTab === "saved" ? movies.filter(m => saved.includes(String(m.code))) : [...movies];
+      if (activeMedia === "movie") list = list.filter(m => Number(m.parts_count || 1) <= 1);
+      if (activeMedia === "series") list = list.filter(m => Number(m.parts_count || 1) > 1);
+      if (activeCountry) list = list.filter(m => (m.country || "").toLowerCase().includes(activeCountry));
+      if (activeCat === "popular") list.sort((a,b) => Number(b.views||0) - Number(a.views||0));
+      else if (activeCat === "new" || activeCat === "all") list.sort((a,b) => Number(b.latest_id||0) - Number(a.latest_id||0));
+      else list = list.filter(m => `${m.genre||""} ${m.name||""}`.toLowerCase().includes(activeCat));
+      if (q) list = list.filter(m => `${m.code} ${m.name} ${m.genre||""} ${m.country||""}`.toLowerCase().includes(q));
+      return list;
+    }
+
+    function renderSpotlight(){
+      const top = [...movies].sort((a,b) => Number(b.views||0) - Number(a.views||0)).slice(0, 5);
+      const box = document.getElementById("spotlight"), dots = document.getElementById("dots");
+      if (!top.length) return;
+      spotIdx %= top.length;
+      const m = top[spotIdx];
+      const poster = m.poster_url || defaultPoster || "";
+      box.style.backgroundImage = poster ? `linear-gradient(90deg,#090d18f0 0%,#121a2fd4 58%,#090d1888 100%),url("${poster.replace(/"/g,"")}")` : "";
+      box.style.backgroundSize = "cover"; box.style.backgroundPosition = "center";
+      box.innerHTML = `
+        <div>
+          <span class="spot-tag">🏆 Hafta TOP #${spotIdx + 1}</span>
+          <h2>${esc(m.name)}</h2>
+          <div class="spot-meta">${esc(m.year || "")} ${m.year?"•":""} ${esc(m.genre || "Kino")} • 👁 ${m.views || 0}</div>
+          <button class="pill gold" onclick="openDetail('${esc(m.code)}')">📥 Botga yuborish</button>
+        </div>
+        ${poster ? `<img class="spot-poster" src="${esc(poster)}" alt="${esc(m.name)}" onclick="openDetail('${esc(m.code)}')" />` : ""}`;
+      dots.innerHTML = top.map((_,i) => `<button class="dot ${i===spotIdx?'active':''}" onclick="spotIdx=${i};renderSpotlight()" aria-label="Slide ${i+1}"></button>`).join("");
+      clearInterval(spotTimer);
+      spotTimer = setInterval(() => { spotIdx = (spotIdx + 1) % top.length; renderSpotlight(); }, 5000);
+    }
+
+    function renderCollections(){
+      const map = new Map();
+      for (const m of movies) {
+        const g = (m.genre || "Boshqa").split(/[,;|/]/)[0].trim() || "Boshqa";
+        if (!map.has(g)) map.set(g, []);
+        map.get(g).push(m);
+      }
+      const cols = [...map.entries()].sort((a,b) => b[1].length - a[1].length).slice(0, 8);
+      document.getElementById("colCount").textContent = `${cols.length} ta`;
+      document.getElementById("collections").innerHTML = cols.map(([name, items]) => `
+        <div class="col-card" onclick="activeCat='${esc(name.toLowerCase())}';renderCats();renderAll()">
+          <div class="col-thumbs">${[0,1].map(i => `<img src="${esc(items[i]?.poster_url || defaultPoster || '')}" loading="lazy" onerror="this.style.visibility='hidden'">`).join("")}</div>
+          <div class="col-info"><strong>${esc(name)}</strong><small>${items.length} ta kino</small></div>
+        </div>`).join("");
+    }
+
+    function renderCountries(){
+      const set = [...new Set(movies.flatMap(m => String(m.country||"").split(/[,;|/]/).map(s=>s.trim()).filter(Boolean)))].slice(0, 14);
+      document.getElementById("countryCount").textContent = `${set.length} ta`;
+      const el = document.getElementById("countries");
+      el.innerHTML = `<button class="country-chip ${!activeCountry?'active':''}" data-c="">🌍 Barchasi</button>` +
+        set.map(c => `<button class="country-chip ${activeCountry===c.toLowerCase()?'active':''}" data-c="${esc(c.toLowerCase())}">${FLAGS[c.toLowerCase()]||"🏳️"} ${esc(c)}</button>`).join("");
+      el.onclick = e => { const b = e.target.closest("[data-c]"); if(!b) return; activeCountry = b.dataset.c; renderCountries(); renderAll(); };
+    }
+
+    function renderAll(){
+      const list = getFiltered();
+      document.getElementById("catalogTitle").textContent = activeTab === "saved" ? "Saqlangan kinolar" : "Eng oxirgi chiqqanlar";
+      document.getElementById("catalogCount").textContent = `${list.length} ta`;
+      const grid = document.getElementById("grid");
+      if (!list.length) { grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:32px;color:var(--muted)">Mos kino topilmadi.</div>`; return; }
+      grid.innerHTML = list.map(m => {
+        const poster = m.poster_url || defaultPoster || "";
+        const parts = Number(m.parts_count || 1);
+        return `<div class="card" onclick="openDetail('${esc(m.code)}')">
+          <div class="poster-box">
+            <span class="badge">${parts > 1 ? "Serial" : "#"+esc(m.code)}</span>
+            ${poster ? `<img src="${esc(poster)}" loading="lazy" onerror="this.style.display='none'">` : ""}
+          </div>
+          <div class="card-body"><div class="card-title">${esc(m.name)}</div><div class="card-sub">${parts>1?parts+" qism • ":""}👁 ${m.views||0}</div></div>
+        </div>`;
+      }).join("");
+    }
+
+    function closeModal(){ document.getElementById("modal").classList.remove("open"); }
+
+    function openDetail(code){
+      const m = movies.find(x => String(x.code) === String(code));
       if (!m) return;
       const parts = Number(m.parts_count || 1);
-      const isSaved = savedCodes.includes(String(m.code));
-      const similar = allMovies.filter(x =>
-        String(x.code) !== String(m.code) &&
-        ((m.genre && (x.genre || "").toLowerCase().includes(m.genre.toLowerCase())) ||
-         (m.country && (x.country || "").toLowerCase().includes(m.country.toLowerCase())))
-      ).slice(0, 3);
+      const isSaved = saved.includes(String(m.code));
+      const seenList = watched[String(m.code)] || [];
+      const lastSeen = seenList.length ? Math.max(...seenList) : 0;
+      const poster = m.poster_url || defaultPoster || "";
 
-      let partsHtml = "";
+      let episodesHtml = "";
       if (parts > 1) {
-        const showCount = Math.min(parts, 200);
-        partsHtml = `<div style="font-size:12px;color:#94a3b8;font-weight:700;">Qismlar (${parts} ta):</div><div class="parts-grid">` +
-          Array.from({ length: showCount }, (_, i) =>
-            `<button class="part-btn" onclick="openInBot('${esc(m.code)}', ${i + 1})">${i + 1}-qism</button>`
-          ).join("") +
-          `</div>`;
+        const btns = Array.from({length: Math.min(parts, 120)}, (_,i) => i+1)
+          .map(n => `<button class="ep ${seenList.includes(n)?'watched':''}" onclick="sendToBot('${esc(m.code)}',${n});openDetail('${esc(m.code)}')">${n}</button>`).join("");
+        episodesHtml = `
+          ${lastSeen ? `<button class="pill active" style="width:100%;justify-content:center;margin-bottom:8px" onclick="sendToBot('${esc(m.code)}',${Math.min(lastSeen+1,parts)})">▶ Davom ettirish: ${lastSeen}-qismdan keyin</button>` : ""}
+          <div class="ep-grid">${btns}</div>
+          <div style="font-size:11px;color:var(--muted)">Qismni bosing — botga yuboriladi. 🔴 — ko‘rilganlar.</div>`;
       }
 
-      sheet.innerHTML = `
-        <div class="sheet-head">
+      document.getElementById("sheet").innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <strong style="font-size:15px">Kino kod: #${esc(m.code)}</strong>
+          <button class="pill" onclick="closeModal()">✕</button>
+        </div>
+        <div class="detail-top">
+          ${poster ? `<img src="${esc(poster)}" alt="${esc(m.name)}">` : `<div style="background:#1c253a;border-radius:14px"></div>`}
           <div>
-            <h3>${esc(m.name)}</h3>
-            <div class="meta">Kod: #${esc(m.code)} • ${esc(m.genre || "Kino")} • ${esc(m.country || "Jahon")}</div>
+            <h3 style="margin:0 0 6px;font-size:19px">${esc(m.name)}</h3>
+            <div class="chips-row">
+              ${m.year?`<span class="tag">${esc(m.year)}</span>`:""}
+              ${m.genre?`<span class="tag">${esc(m.genre)}</span>`:""}
+              ${m.country?`<span class="tag">${esc(m.country)}</span>`:""}
+            </div>
+            <div style="font-size:12px;color:var(--muted)">👁 ${m.views||0} ko‘rish • ${parts} qism</div>
           </div>
-          <button class="pill-btn" onclick="closeModal()">✕</button>
         </div>
-        <div class="detail-layout">
-          ${(m.poster_url || defaultPoster) ? `<img class="detail-poster" src="${esc(String(m.poster_url || defaultPoster))}" alt="${esc(m.name)}" onerror="this.style.display='none'" />` : `<div class="detail-poster poster-fallback">${esc(m.name)}</div>`}
-          <div class="detail-description">${esc(m.description || m.caption || 'Ushbu filmni Telegram bot orqali tomosha qilishingiz mumkin.')}<div style="margin-top:9px;color:#e9bd65;font-weight:700">${esc(m.year || '')} ${m.year ? '•' : ''} ${esc(m.country || 'Jahon')}</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
+          <button class="pill gold" onclick="sendToBot('${esc(m.code)}',1)">✈ Telegram’ga yuborish</button>
+          <button class="pill" onclick="toggleSave('${esc(m.code)}')">${isSaved?"♥ Saqlangan":"♡ Saqlash"}</button>
+          <button class="pill" onclick="shareMovie('${esc(m.code)}','${esc(m.name)}')">↗ Ulashish</button>
         </div>
-        <div class="sheet-actions">
-          <button class="hero-btn" onclick="openInBot('${esc(m.code)}')">▶️ Botda ko‘rish</button>
-          <button class="pill-btn" onclick="toggleSave('${esc(m.code)}')">${isSaved ? "✅ Saqlangan" : "🔖 Saqlash"}</button>
-        </div>
-        ${partsHtml}
-        ${similar.length ? `<div style="font-size:13px;font-weight:700;margin-bottom:8px;">O‘xshagan kinolar</div>
-          <div class="grid">${similar.map(s => `
-            <div class="card" onclick="openDetail('${esc(s.code)}')">
-              <div class="poster-wrap">
-                <span class="badge">#${esc(s.code)}</span>
-                ${s.poster_url ? `<img class="poster-img loaded" src="${esc(s.poster_url)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">` : ''}
-                <div class="poster-fallback" ${s.poster_url ? 'style="display:none"' : ''}>${esc(s.name)}</div>
-              </div>
-              <div class="info"><div class="title">${esc(s.name)}</div></div>
-            </div>`).join("")}
-          </div>` : ""}
-      `;
-      modal.classList.add("open");
+        ${episodesHtml}
+        <p style="font-size:13px;line-height:1.6;color:#cbd5e1;margin-top:12px">${esc(m.caption || "Ushbu filmni Telegram bot orqali tomosha qilishingiz mumkin.")}</p>`;
+      document.getElementById("modal").classList.add("open");
     }
 
-    function render() {
-      const q = qInput.value.trim().toLowerCase();
-      let source = activeTab === "saved"
-        ? allMovies.filter(m => savedCodes.includes(String(m.code)))
-        : [...allMovies];
-
-      if (activeSection === "popular") source.sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
-      if (activeSection === "new") source.sort((a, b) => Number(b.latest_id || 0) - Number(a.latest_id || 0));
-
-      let list = source.filter(m => {
-        const okQ = !q || `${m.code} ${m.name} ${m.genre || ""} ${m.country || ""}`.toLowerCase().includes(q);
-        const okG = !activeGenre || splitMeta(m.genre).some(g => norm(g) === norm(activeGenre));
-        const okC = !activeCountry || splitMeta(m.country).some(c => norm(c) === norm(activeCountry));
-        return okQ && okG && okC;
-      });
-
-
-      const h = weeklyMovie || allMovies[0];
-      if (h) {
-        heroTitle.textContent = `🌟 Eng ko‘p ko‘rilgan: ${h.name}`;
-        heroSub.textContent = `Kod #${h.code} • ${h.genre || "Kino"} • ${h.parts_count || 1} qism`;
-        const heroPoster = String(h.poster_url || defaultPoster || "").trim();
-        heroEl.style.backgroundImage = heroPoster ? `linear-gradient(90deg,#080d19 0%,#101b30df 48%,#101b3040 100%),url("${heroPoster.replace(/"/g, "")}")` : "";
-        heroEl.onclick = () => openDetail(h.code);
-        document.getElementById("heroOpenBtn").onclick = (ev) => { ev.stopPropagation(); openDetail(h.code); };
-      }
-
-      if (!list.length) {
-        grid.innerHTML = `<div class="empty-state">${activeTab === "saved" ? "🔖 Hozircha saqlangan kinolar yo‘q." : "🔎 Mos kino topilmadi. Boshqa nom yoki janrni sinab ko‘ring."}</div>`;
-        statusEl.textContent = activeTab === "saved" ? "Saqlanganlar" : "Qidiruv natijasi";
-        return;
-      }
-
-      statusEl.textContent = `Topildi: ${list.length} ta kino`;
-      document.getElementById("catalogCount").textContent = `${list.length} ta natija`;
-      document.getElementById("catalogHeading").textContent = activeTab === "saved" ? "Saqlangan kinolar" : activeSection === "popular" ? "Ommabop kinolar" : activeSection === "new" ? "Yangi kinolar" : "Kino katalogi";
-
-      grid.innerHTML = list.map(m => {
-        const poster = String(m.poster_url || defaultPoster || "").trim();
-        const code = String(m.code || "").trim();
-        const posterHtml = poster
-          ? `<img class="poster-img" src="${esc(poster)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
-             <div class="poster-fallback" style="display:none;">${esc(m.name)}<br>#${esc(code)}</div>`
-          : `<div class="poster-fallback">${esc(m.name)}<br>#${esc(code)}</div>`;
-        return `
-          <div class="card" onclick="openDetail('${esc(code)}')">
-            <div class="poster-wrap">
-              <span class="badge">#${esc(code)}</span>
-              ${posterHtml}
-            </div>
-            <div class="info">
-              <div class="title">${esc(m.name)}</div>
-              <div class="meta">${Number(m.parts_count || 1)} qism • 👁 ${m.views || 0}</div>
-            </div>
-          </div>`;
-      }).join("");
-      grid.querySelectorAll(".poster-img").forEach(img => {
-        if (img.complete && img.naturalWidth > 0) img.classList.add("loaded");
-        img.addEventListener("load", () => img.classList.add("loaded"), { once: true });
-      });
+    function toggleSave(code){
+      const c = String(code);
+      saved = saved.includes(c) ? saved.filter(x => x !== c) : [...saved, c];
+      localStorage.setItem("saved_codes", JSON.stringify(saved));
+      syncServer({ action: "toggle_favorite", code: c });
+      openDetail(c);
+      if (activeTab === "saved") renderAll();
     }
 
-    async function loadMovies() {
-      try {
-        const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
-        if (cached && Date.now() - cached.time < CACHE_TTL && Array.isArray(cached.movies)) {
-          allMovies = cached.movies;
-          buildFilterChips();
-          weeklyMovie = cached.weekly_movie || null;
-          defaultPoster = cached.default_poster_url || "";
-          render();
-          return;
-        }
-      } catch {}
+    function shareMovie(code, name){
+      const url = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(code)}`;
+      if (tg?.openTelegramLink) tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent("🎬 "+name)}`);
+      else if (navigator.clipboard) { navigator.clipboard.writeText(url); toast("Havola nusxalandi"); }
+    }
 
+    const audio = document.getElementById("bgMusic"), mBtn = document.getElementById("musicToggleBtn");
+    mBtn.onclick = () => {
+      if (audio.paused) { audio.play().then(() => mBtn.textContent = "🔊 Musiqa").catch(() => toast("Musiqa ijro etilmadi")); }
+      else { audio.pause(); mBtn.textContent = "🎵 Musiqa"; }
+    };
+
+    document.querySelector(".seg").onclick = e => { const b = e.target.closest("[data-media]"); if(!b) return; activeMedia = b.dataset.media; renderSeg(); renderAll(); };
+    document.querySelectorAll(".bnav button").forEach(b => b.onclick = () => { activeTab = b.dataset.tab; document.querySelectorAll(".bnav button").forEach(x=>x.classList.toggle("active",x===b)); renderAll(); });
+    document.getElementById("favTabBtn").onclick = () => { activeTab = activeTab==="saved"?"home":"saved"; renderAll(); };
+    document.getElementById("randomBtn").onclick = () => { if(!movies.length) return; openDetail(movies[Math.floor(Math.random()*movies.length)].code); };
+    document.querySelector('[data-reset]').onclick = () => { activeCat="all"; activeMedia="all"; activeCountry=""; activeTab="home"; document.getElementById("q").value=""; renderCats(); renderSeg(); renderCountries(); renderAll(); };
+    const qEl = document.getElementById("q"), clr = document.getElementById("clearQ");
+    qEl.oninput = () => { clr.classList.toggle("show", !!qEl.value); renderAll(); };
+    clr.onclick = () => { qEl.value=""; clr.classList.remove("show"); renderAll(); };
+
+    async function init(){
+      renderCats();
+      if (initData) {
+        try {
+          const r = await fetch("/api/user/sync", { headers: { "X-Telegram-Init-Data": initData } });
+          const d = await r.json();
+          if (d.ok) {
+            saved = d.favorites || saved;
+            watched = d.watched || watched;
+            localStorage.setItem("saved_codes", JSON.stringify(saved));
+            localStorage.setItem("watched_eps", JSON.stringify(watched));
+          }
+        } catch {}
+      }
       try {
-        const res = await fetch(`${API_BASE_URL}/api/movies?limit=150`);
+        const res = await fetch("/api/movies?limit=500");
         const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || "API xatosi");
-        allMovies = Array.isArray(data.movies) ? data.movies : [];
-        buildFilterChips();
-        weeklyMovie = data.weekly_movie || null;
+        movies = Array.isArray(data.movies) ? data.movies : [];
         defaultPoster = data.default_poster_url || "";
-        sessionStorage.setItem(CACHE_KEY, JSON.stringify({
-          time: Date.now(), movies: allMovies, weekly_movie: weeklyMovie, default_poster_url: defaultPoster
-        }));
-        render();
-      } catch (err) {
-        statusEl.textContent = "Kinolarni yuklab bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.";
-        grid.innerHTML = `<div class="empty-state">⚠️ Server bilan aloqa yo‘q.<br><br><button class="hero-btn" onclick="loadMovies()">Qayta yuklash</button></div>`;
+        renderSpotlight(); renderCollections(); renderCountries(); renderAll();
+      } catch {
+        document.getElementById("catalogCount").textContent = "Xatolik";
+        document.getElementById("grid").innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px">API ulanmadi. <button class="pill gold" onclick="init()">Qayta</button></div>`;
       }
     }
-
-    document.querySelectorAll(".top-bar .pill-btn[data-section]").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".top-bar .pill-btn[data-section]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        activeSection = btn.dataset.section;
-        render();
-      };
-    });
-
-    document.getElementById("genres").onclick = e => {
-      const chip = e.target.closest(".chip"); if (!chip) return;
-      document.querySelectorAll("#genres .chip").forEach(c => c.classList.remove("active"));
-      chip.classList.add("active"); activeGenre = chip.dataset.genre || ""; render();
-    };
-
-    document.getElementById("countries").onclick = e => {
-      const chip = e.target.closest(".chip"); if (!chip) return;
-      document.querySelectorAll("#countries .chip").forEach(c => c.classList.remove("active"));
-      chip.classList.add("active"); activeCountry = chip.dataset.country || ""; render();
-    };
-
-    document.querySelectorAll(".nav-btn").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active"); activeTab = btn.dataset.tab; render();
-      };
-    });
-
-    qInput.oninput = () => { clearBtn.classList.toggle("visible", qInput.value.length > 0); render(); };
-    clearBtn.onclick = () => { qInput.value = ""; clearBtn.classList.remove("visible"); render(); qInput.focus(); };
-
-    const settingsBtn = document.getElementById("settingsBtn");
-    const settingsPanel = document.getElementById("settingsPanel");
-    const snowToggle = document.getElementById("snowToggle");
-    const musicToggle = document.getElementById("musicToggle");
-    let snowEnabled = localStorage.getItem("kino_snow") !== "off";
-    let musicEnabled = false;
-    snowToggle.checked = snowEnabled;
-    musicToggle.checked = false;
-    settingsBtn.onclick = () => { settingsPanel.hidden = !settingsPanel.hidden; };
-
-    function setMusic(on) {
-      if (!on) {
-        bgMusic.pause(); musicPlaying = false; musicEnabled = false;
-        musicBtn.textContent = "🎵 Musiqa: OFF"; musicToggle.checked = false;
-        localStorage.setItem("kino_music", "off"); return;
-      }
-      bgMusic.play().then(() => {
-        musicPlaying = true; musicEnabled = true; musicBtn.textContent = "🔊 Musiqa: ON";
-        musicToggle.checked = true; localStorage.setItem("kino_music", "on");
-      }).catch(() => {
-        musicPlaying = false; musicEnabled = false; musicToggle.checked = false;
-        musicBtn.textContent = "🎵 Musiqa: OFF";
-      });
-    }
-    musicBtn.onclick = () => setMusic(!musicPlaying);
-    musicToggle.onchange = () => setMusic(musicToggle.checked);
-
-    const canvas = document.getElementById("snow"), ctx = canvas.getContext("2d", { alpha: true });
-    let flakes = [], snowFrame = 0, lastSnowFrame = 0;
-    function resizeSnow() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.floor(window.innerWidth * dpr); canvas.height = Math.floor(window.innerHeight * dpr);
-      canvas.style.width = window.innerWidth + "px"; canvas.style.height = window.innerHeight + "px";
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(24, Math.max(10, Math.floor(window.innerWidth / 18)));
-      flakes = Array.from({ length: count }, () => ({ x: Math.random()*window.innerWidth, y: Math.random()*window.innerHeight, r: 0.8+Math.random()*1.5, s: 0.35+Math.random()*0.55, d: (Math.random()-0.5)*0.35 }));
-    }
-    function stopSnow() { if (snowFrame) cancelAnimationFrame(snowFrame); snowFrame = 0; ctx.clearRect(0,0,window.innerWidth,window.innerHeight); }
-    function drawSnow(now) {
-      if (!snowEnabled || document.hidden) { stopSnow(); return; }
-      snowFrame = requestAnimationFrame(drawSnow);
-      if (now - lastSnowFrame < 45) return; // ~22 FPS: yengil animatsiya
-      lastSnowFrame = now;
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      ctx.fillStyle = "rgba(255,255,255,0.55)";
-      for (const f of flakes) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2); ctx.fill(); f.y += f.s; f.x += f.d; if (f.y > window.innerHeight + 4) { f.y = -4; f.x = Math.random()*window.innerWidth; } if (f.x < 0) f.x = window.innerWidth; if (f.x > window.innerWidth) f.x = 0; }
-    }
-    function applySnow() {
-      if (snowEnabled) { canvas.style.display = "block"; if (!snowFrame && !document.hidden) snowFrame = requestAnimationFrame(drawSnow); }
-      else { canvas.style.display = "none"; stopSnow(); }
-      snowToggle.checked = snowEnabled; localStorage.setItem("kino_snow", snowEnabled ? "on" : "off");
-    }
-    snowToggle.onchange = () => { snowEnabled = snowToggle.checked; applySnow(); };
-    document.addEventListener("visibilitychange", () => { if (document.hidden) stopSnow(); else if (snowEnabled) applySnow(); });
-    window.addEventListener("resize", () => { resizeSnow(); if (snowEnabled) applySnow(); }, { passive: true });
-    resizeSnow(); applySnow();
-
-    loadMovies();
+    init();
   </script>
 </body>
 </html>
