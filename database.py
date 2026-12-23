@@ -48,6 +48,15 @@ def init_database():
             cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS country TEXT DEFAULT '';")
             cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS year INTEGER;")
             cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS part_order INTEGER DEFAULT 0;")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name TEXT;")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS referrer_id BIGINT DEFAULT 0;")
+            cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;")
+            cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS media_type TEXT DEFAULT 'video';")
+            cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS file_id TEXT DEFAULT '';")
+            cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS caption TEXT DEFAULT '';")
+            cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS views INTEGER DEFAULT 0;")
+            cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_movies_code ON movies (code);")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_movies_views ON movies (views DESC);")
 
@@ -192,10 +201,8 @@ def get_top_movies(limit=10):
     try:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT DISTINCT ON (code)
-                    code, name, poster_url, genre, country, year, views
-                FROM movies
-                ORDER BY code, views DESC, id ASC;
+                SELECT code, MAX(name) AS name, SUM(COALESCE(views, 0)) AS views
+                FROM movies GROUP BY code;
             """)
             rows = [dict(r) for r in cur.fetchall()]
         rows.sort(key=lambda x: int(x.get("views") or 0), reverse=True)
@@ -280,6 +287,20 @@ def update_movie_poster(code, poster_url):
         conn.close()
 
 
+def update_movie_info(code, genre, country, year):
+    year = int(year) if str(year).isdigit() and 1880 <= int(year) <= 2100 else None
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE movies SET genre = %s, country = %s, year = %s WHERE code = %s;",
+                        (genre, country, year, str(code).strip()))
+            updated = cur.rowcount > 0
+        conn.commit()
+        return updated
+    finally:
+        conn.close()
+
+
 def delete_movie_from_db(code):
     conn = get_connection()
     try:
@@ -336,7 +357,7 @@ def get_catalog_movies_v2(q="", genre="", country="", section="all", limit=150):
     else:
         filtered.sort(key=lambda x: int(x.get("latest_id") or 0), reverse=True)
 
-    return filtered[:max(1, min(int(limit or 150), 300))]
+    return filtered[:max(1, min(int(limit or 150), 2000))]
 
 
 def get_detailed_stats(user_id):

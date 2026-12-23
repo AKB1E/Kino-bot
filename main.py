@@ -11,7 +11,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime, timedelta, timezone
 
-from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup, MenuButtonWebApp, WebAppInfo
 from telegram.error import BadRequest, RetryAfter, TelegramError
 from telegram.ext import (
     Application,
@@ -24,7 +24,8 @@ from telegram.ext import (
     filters,
 )
 
-from config import BOT_TOKEN, ADMIN_ID
+from config import BOT_TOKEN, ADMIN_ID, REQUIRED_CHANNELS
+from web import respond
 from database import (
     init_database, save_user, get_movies, get_movie_part, get_top_movies,
     save_movies_to_db, append_movies_to_db, update_movie_caption_in_db,
@@ -32,7 +33,7 @@ from database import (
     get_all_user_ids, get_detailed_stats, get_channels_by_type, add_channel_to_db,
     delete_channel_by_id, add_join_request, has_join_request,
     get_admin_ids, get_admins, add_admin_to_db, remove_admin_from_db,
-    get_user_by_id, get_user_by_username,
+    get_user_by_id, get_user_by_username, update_movie_info,
 )
 
 PORT = int(os.getenv("PORT", "10000"))
@@ -48,6 +49,7 @@ UZ_TZ = timezone(timedelta(hours=5))
 BOT_MODE = os.getenv("BOT_MODE", "polling").strip().lower()
 WEBHOOK_PATH = "/telegram"
 SUB_CACHE_SECONDS = 120
+WEBAPP_URL = (os.getenv("WEBAPP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").strip()
 
 ADMIN_ID_INT = int(str(ADMIN_ID).strip())
 END = ConversationHandler.END
@@ -284,6 +286,9 @@ async def send_movie_part(update: Update, context: ContextTypes.DEFAULT_TYPE, co
         f"🔢 Kod: <code>{esc(m['code'])}</code>" + (f" • 🎞 {current_idx + 1}/{total}-qism" if total > 1 else ""),
         f"👁 Ko'rildi: {m['views']} marta • @{bot_username}",
     ]
+    extra = (m.get("caption") or "").strip()
+    if extra and extra != m["name"]:
+        caption_lines.append("\n" + esc(extra[:700]))
     full_caption = "\n".join(caption_lines)
 
     keyboard = []
@@ -390,11 +395,16 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     item = extract_media(msg)
     if not item:
         return
-    item["caption"] = rest
-    name = rest.splitlines()[0][:100]
+    first, _, description = rest.partition("\n")
+    fields = [x.strip() for x in first.split("|")] + ["", "", ""]
+    name, genre, country, year = fields[:4]
+    name = name[:100]
+    item["caption"] = description.strip()
 
     try:
         append_movies_to_db(code, name, [item])
+        if genre or country or year:
+            update_movie_info(code, genre, country, year)
         logger.info(f"Baza kanaldan saqlandi: kod {code}")
     except Exception as e:
         logger.error(f"Kanal postini saqlashda xatolik: {e}")
@@ -790,15 +800,18 @@ async def receive_poster_code(update: Update, context: ContextTypes.DEFAULT_TYPE
     context.user_data["poster_code"] = code
     await update.message.reply_text(
         f"🎬 <b>{esc(movies[0]['name'])}</b> (<code>{esc(code)}</code>)\n"
-        "Yangi poster URL manzilini yuboring (<code>https://...</code>):",
+        "Poster rasmini yoki URL manzilini yuboring (<code>https://...</code>):",
         parse_mode="HTML", reply_markup=cancel_keyboard(),
     )
     return POSTER_URL
 
 
 async def receive_poster_url(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    url = update.message.text.strip()
-    if not (url.startswith("https://") or url.startswith("http://")):
+    if update.message.photo:
+        url = "tg:" + update.message.photo[-1].file_id
+    else:
+        url = (update.message.text or "").strip()
+    if not (url.startswith("https://") or url.startswith("http://") or url.startswith("tg:")):
         await update.message.reply_text("❌ URL <code>https://</code> bilan boshlanishi kerak.", parse_mode="HTML", reply_markup=cancel_keyboard())
         return POSTER_URL
 
@@ -1190,6 +1203,22 @@ async def top_movie_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     await send_movie_part(update, context, code, 0)
 
 
+async def info_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    fields = [x.strip() for x in update.message.text.partition(" ")[2].split("|")]
+    if len(fields) != 4 or not update_movie_info(*fields):
+        await update.message.reply_text("Format: /info 12 | jangari | AQSh | 2024")
+        return
+    await update.message.reply_text("✅ Ma'lumot saqlandi.")
+
+
+async def set_menu(bot):
+    if WEBAPP_URL.startswith("https://"):
+        try:
+            await bot.set_chat_menu_button(menu_button=MenuButtonWebApp("🎬 Katalog", WebAppInfo(WEBAPP_URL)))
+        except TelegramError as e:
+            logger.warning(f"Menu tugmasi o'rnatilmadi: {e}")
+
+
 async def cancel_conversation(update: Update, context: ContextTypes.DEFAULT_TYPE):
     reset_flow(context)
     await update.message.reply_text("❌ Amal bekor qilindi.", reply_markup=admin_reply_keyboard())
@@ -1306,9 +1335,10 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
 
 class HealthHandler(BaseHTTPRequestHandler):
     def _respond(self, with_body):
-        body = b"OK"
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        status, headers, body = respond(self.path, self.headers.get("Range"))
+        self.send_response(status)
+        for k, v in headers.items():
+            self.send_header(k, v)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if with_body:
@@ -1332,6 +1362,7 @@ def start_health_server():
 
 async def post_init(application: Application):
     await application.bot.delete_webhook(drop_pending_updates=False)
+    await set_menu(application.bot)
 
 
 def webhook_secret():
@@ -1346,11 +1377,15 @@ async def run_webhook_mode(application: Application):
         raise RuntimeError("Webhook rejimi uchun RENDER_EXTERNAL_URL kerak.")
     secret = webhook_secret()
 
-    class HealthHandler(tornado.web.RequestHandler):
-        def get(self):
-            self.write("OK")
+    class SiteHandler(tornado.web.RequestHandler):
+        async def get(self):
+            status, headers, body = await asyncio.to_thread(respond, self.request.uri, self.request.headers.get("Range"))
+            self.set_status(status)
+            for k, v in headers.items():
+                self.set_header(k, v)
+            self.write(body)
 
-        def head(self):
+        async def head(self):
             self.set_status(200)
 
     class TelegramHandler(tornado.web.RequestHandler):
@@ -1367,13 +1402,13 @@ async def run_webhook_mode(application: Application):
             self.set_status(200)
 
     web = tornado.web.Application([
-        (r"/", HealthHandler),
-        (r"/health", HealthHandler),
         (WEBHOOK_PATH, TelegramHandler),
+        (r"/.*", SiteHandler),
     ])
 
     await application.initialize()
     await application.start()
+    await set_menu(application.bot)
     web.listen(PORT, address="0.0.0.0")
     await application.bot.set_webhook(
         url=f"{render_url}{WEBHOOK_PATH}",
@@ -1407,7 +1442,7 @@ def build_application():
             CallbackQueryHandler(movie_entry, pattern=r"^(movie_add|serial_add|serial_add_part|movie_edit|movie_poster|movie_del)$"),
             CallbackQueryHandler(channel_add_entry, pattern=r"^addch_(base|sub|request)$"),
             CallbackQueryHandler(admin_add_entry, pattern=r"^adm_add$"),
-            MessageHandler(ADMIN_FILTER & ADMIN_MENU_RE, admin_menu_entry),
+            MessageHandler(filters.UpdateType.MESSAGE & ADMIN_FILTER & ADMIN_MENU_RE, admin_menu_entry),
         ],
         states={
             ADD_CODE: [MessageHandler(TEXT_INPUT, receive_add_code)],
@@ -1426,7 +1461,7 @@ def build_application():
             EDIT_CODE: [MessageHandler(TEXT_INPUT, receive_edit_code)],
             EDIT_NEW_NAME: [MessageHandler(TEXT_INPUT, receive_new_name)],
             POSTER_CODE: [MessageHandler(TEXT_INPUT, receive_poster_code)],
-            POSTER_URL: [MessageHandler(TEXT_INPUT, receive_poster_url)],
+            POSTER_URL: [MessageHandler(TEXT_INPUT | filters.PHOTO, receive_poster_url)],
             DEL_MOVIE_CODE: [MessageHandler(TEXT_INPUT, receive_delete_code)],
             ADD_CHANNEL_ID: [MessageHandler(TEXT_INPUT, receive_new_channel)],
             BROADCAST_MSG: [MessageHandler(BROADCAST_INPUT, receive_broadcast_message)],
@@ -1443,7 +1478,9 @@ def build_application():
     )
     application.add_handler(admin_conv)
 
-    application.add_handler(CommandHandler("start", start))
+    private = filters.UpdateType.MESSAGE & filters.ChatType.PRIVATE
+    application.add_handler(CommandHandler("start", start, filters=private))
+    application.add_handler(CommandHandler("info", info_command, filters=private & ADMIN_FILTER))
 
     application.add_handler(CallbackQueryHandler(
         channel_callback, pattern=r"^(ch_(base|sub|request)|back_to_channels|delch_|rmch_|statch_)"))
@@ -1458,7 +1495,7 @@ def build_application():
     application.add_handler(MessageHandler(filters.UpdateType.CHANNEL_POST, channel_post_handler))
 
     application.add_handler(MessageHandler(ADMIN_FILTER & filters.Regex(rx([BTN_CANCEL, BTN_FINISH])), stray_control))
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+    application.add_handler(MessageHandler(private & filters.TEXT & ~filters.COMMAND, handle_message))
 
     application.add_handler(CallbackQueryHandler(stale_callback))
     application.add_error_handler(error_handler)
@@ -1466,15 +1503,23 @@ def build_application():
     return application
 
 
+def seed_channels():
+    if REQUIRED_CHANNELS and not get_channels_by_type("sub"):
+        for ch in REQUIRED_CHANNELS:
+            add_channel_to_db("sub", ch, ch, "")
+
+
 def main():
     if BOT_MODE == "webhook":
         init_database()
+        seed_channels()
         EXTRA_ADMINS.update(get_admin_ids())
         application = build_application()
         asyncio.run(run_webhook_mode(application))
     else:
         start_health_server()
         init_database()
+        seed_channels()
         EXTRA_ADMINS.update(get_admin_ids())
         application = build_application()
         application.run_polling(allowed_updates=Update.ALL_TYPES)
