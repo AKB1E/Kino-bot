@@ -7,6 +7,9 @@ from psycopg2.extras import RealDictCursor
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 
+# Katalogda poster_url bo'sh bo'lsa ishlatiladigan standart rasm (xohlagan payt almashtirsa bo'ladi)
+DEFAULT_POSTER_URL = os.getenv("DEFAULT_POSTER_URL", "")
+
 # O'zbekiston vaqti (UTC+5, yozgi/qishki vaqt yo'q)
 UZ_TZ = timezone(timedelta(hours=5))
 
@@ -28,6 +31,12 @@ def db():
         conn.close()
 
 
+def ensure_poster_column():
+    """Mavjud movies jadvaliga poster_url ustunini xavfsiz qo'shadi."""
+    with db() as cur:
+        cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS poster_url TEXT DEFAULT ''")
+
+
 def init_database():
     with db() as cur:
         cur.execute("""
@@ -47,6 +56,7 @@ def init_database():
                 media_type TEXT NOT NULL,
                 file_id TEXT DEFAULT '',
                 caption TEXT DEFAULT '',
+                poster_url TEXT DEFAULT '',
                 views INT DEFAULT 0
             )
         """)
@@ -77,6 +87,7 @@ def init_database():
                 PRIMARY KEY (user_id, channel_id)
             )
         """)
+    ensure_poster_column()
 
 
 # ---------------------------------------------------------------- USERS
@@ -154,35 +165,105 @@ def _current_views(cur, code):
     return cur.fetchone()["v"]
 
 
-def save_movies_to_db(code, name, media_list):
-    """Kodni to'liq almashtiradi (ko'rishlar soni saqlanadi)."""
+def _current_poster(cur, code):
+    cur.execute("""
+        SELECT COALESCE(MAX(NULLIF(poster_url, '')), '') AS p
+        FROM movies
+        WHERE code = %s
+    """, (code,))
+    return cur.fetchone()["p"]
+
+
+def save_movies_to_db(code, name, media_list, poster_url=None):
+    """Kodni to'liq almashtiradi (ko'rishlar soni va mavjud poster saqlanadi)."""
     code = str(code).strip()
     with db() as cur:
         views = _current_views(cur, code)
+        poster = _current_poster(cur, code) if poster_url is None else str(poster_url).strip()
         cur.execute("DELETE FROM movies WHERE code = %s", (code,))
         for item in media_list:
+            item_poster = str(item.get("poster_url") or poster).strip()
             cur.execute("""
-                INSERT INTO movies (code, name, media_type, file_id, caption, views)
-                VALUES (%s, %s, %s, %s, %s, %s)
-            """, (code, name, item["type"], item["file_id"], item["caption"], views))
+                INSERT INTO movies (code, name, media_type, file_id, caption, poster_url, views)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """, (code, name, item["type"], item["file_id"], item["caption"], item_poster, views))
 
 
-def append_movies_to_db(code, name, media_list):
+def append_movies_to_db(code, name, media_list, poster_url=None):
     """Mavjud kodga yangi qismlarni qo'shadi (eskilari o'chmaydi)."""
     code = str(code).strip()
     with db() as cur:
         views = _current_views(cur, code)
+        poster = _current_poster(cur, code) if poster_url is None else str(poster_url).strip()
         for item in media_list:
+            item_poster = str(item.get("poster_url") or poster).strip()
             cur.execute("""
-                INSERT INTO movies (code, name, media_type, file_id, caption, views)
-                VALUES (%s, %s, %s, %s, %s, %s)
-            """, (code, name, item["type"], item["file_id"], item["caption"], views))
+                INSERT INTO movies (code, name, media_type, file_id, caption, poster_url, views)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """, (code, name, item["type"], item["file_id"], item["caption"], item_poster, views))
 
 
 def update_movie_caption_in_db(code, new_name):
     with db() as cur:
         cur.execute("UPDATE movies SET name = %s WHERE code = %s", (new_name, str(code).strip()))
         return cur.rowcount > 0
+
+
+def update_movie_poster(code, poster_url):
+    """Berilgan kod ostidagi barcha yozuvlarning poster_url qiymatini yangilaydi."""
+    with db() as cur:
+        cur.execute(
+            "UPDATE movies SET poster_url = %s WHERE code = %s",
+            (str(poster_url).strip(), str(code).strip()),
+        )
+        return cur.rowcount > 0
+
+
+def get_catalog_movies(search="", limit=100, default_poster=None):
+    """Mini App katalogi uchun filmlarni kod bo'yicha guruhlab qaytaradi."""
+    fallback = (DEFAULT_POSTER_URL if default_poster is None else str(default_poster)).strip()
+    clean_search = (search or "").strip()
+    safe_limit = max(1, min(int(limit or 100), 200))
+
+    with db() as cur:
+        if clean_search:
+            pattern = f"%{clean_search}%"
+            cur.execute("""
+                SELECT
+                    code,
+                    MIN(name) AS name,
+                    MAX(views) AS views,
+                    COUNT(*) AS parts_count,
+                    COALESCE(MAX(NULLIF(poster_url, '')), '') AS poster_url
+                FROM movies
+                WHERE code ILIKE %s OR name ILIKE %s
+                GROUP BY code
+                ORDER BY MAX(views) DESC, code
+                LIMIT %s
+            """, (pattern, pattern, safe_limit))
+        else:
+            cur.execute("""
+                SELECT
+                    code,
+                    MIN(name) AS name,
+                    MAX(views) AS views,
+                    COUNT(*) AS parts_count,
+                    COALESCE(MAX(NULLIF(poster_url, '')), '') AS poster_url
+                FROM movies
+                GROUP BY code
+                ORDER BY MAX(views) DESC, code
+                LIMIT %s
+            """, (safe_limit,))
+        rows = cur.fetchall()
+
+    result = []
+    for row in rows:
+        item = dict(row)
+        poster = (item.get("poster_url") or "").strip()
+        item["poster_url"] = poster or fallback
+        item["has_custom_poster"] = bool(poster)
+        result.append(item)
+    return result
 
 
 def delete_movie_from_db(code):
@@ -295,5 +376,4 @@ def get_user_by_username(username):
             (username.lstrip("@"),),
         )
         return cur.fetchone()
-        
         
