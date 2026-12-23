@@ -33,3 +33,14 @@ Render.com (yoki boshqa xosting) panelida quyidagi o'zgaruvchilarni (Environment
 python-telegram-bot>=20.0
 python-dotenv>=1.0.0
 psycopg2-binary>=2.9.0
+
+## 🎨 Interfeys yangilanishi
+
+- Premium to‘q ko‘k/oltin rangli, telefon ekranlariga mos katalog.
+- Kino posterlari lazy-load bilan yuklanadi; rasm topilmasa nomi ko‘rsatiladigan fallback mavjud.
+- Kino tafsilotlarida poster, tavsif/izoh, yil, davlat va qismlar ko‘rsatiladi (bazada mavjud maydonlar asosida).
+- Musiqa avtomatik ijro etilmaydi; foydalanuvchi tugma yoki sozlamadan yoqadi/o‘chiradi.
+- Qor effekti sozlamadan boshqariladi, animatsiya taxminan 22 FPS bilan cheklangan va ilova fonda bo‘lsa to‘xtaydi.
+- Qidiruvda mos natija bo‘lmasa, aloqasiz TOP kinolar ko‘rsatilmaydi.
+
+Eslatma: posterlarning haqiqiy chiqishi bazadagi `poster_url` qiymatlari va Telegram media fayllarining mavjudligiga bog‘liq. Yangilangan interfeys mavjud poster URL'larini ko‘rsatadi, lekin bazada posteri umuman biriktirilmagan kinoga haqiqiy poster yaratmaydi.

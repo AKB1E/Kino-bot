@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kino Katalog</title>
+  <title>Tarjima Kinolar — Kino olami</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -116,6 +116,50 @@
     .sheet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
     .parts-grid { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 14px; }
     .part-btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
+
+    /* Premium refresh */
+    body { background: radial-gradient(ellipse at 50% -12%, #24376a 0%, #101a34 34%, #080d1b 76%); }
+    .brand-head { display:flex; align-items:center; gap:11px; padding:7px 2px 15px; }
+    .brand-mark { width:42px; height:42px; display:grid; place-items:center; border-radius:14px; background:linear-gradient(145deg,#f8c45a,#d88919); color:#111827; font-size:21px; box-shadow:0 7px 24px #e9a52b33; }
+    .brand-copy { display:flex; flex-direction:column; gap:3px; min-width:0; }
+    .brand-copy strong { letter-spacing:1.15px; font-size:13px; color:#f8d58a; }
+    .brand-copy span { color:#9eabc4; font-size:11px; }
+    .settings-btn { margin-left:auto; width:39px; height:39px; border:1px solid var(--border); border-radius:13px; background:#17233e; color:#fff; font-size:17px; }
+    .settings-panel { position:relative; z-index:8; margin:-5px 0 12px auto; max-width:330px; padding:13px 14px; border:1px solid #344365; border-radius:16px; background:rgba(17,27,51,.98); box-shadow:0 15px 40px #0008; }
+    .settings-panel[hidden] { display:none; }
+    .settings-title { font-weight:800; color:#f6d38a; font-size:13px; margin-bottom:7px; }
+    .setting-row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:10px 0; font-size:13px; border-bottom:1px solid #ffffff12; }
+    .setting-row input { width:19px; height:19px; accent-color:#e9a52b; }
+    .settings-note { color:#8998b4; font-size:10px; padding-top:9px; line-height:1.4; }
+    .top-bar { gap:7px; }
+    .pill-btn,.chip,.nav-btn,.hero-btn,.part-btn { transition:transform .16s ease,background .16s ease,border-color .16s ease; }
+    .pill-btn:active,.chip:active,.nav-btn:active,.hero-btn:active,.part-btn:active { transform:scale(.97); }
+    .hero { position:relative; overflow:hidden; min-height:88px; background:linear-gradient(115deg,#253b70 0%,#17294e 48%,#3c2b22 130%); box-shadow:0 10px 30px #0002; }
+    .hero:after { content:'✦'; position:absolute; right:18px; top:-15px; font-size:88px; color:#f7c66b16; pointer-events:none; }
+    .hero > * { position:relative; z-index:1; }
+    .status { padding:4px 2px; }
+    .grid { gap:10px; }
+    .card { border-radius:15px; background:linear-gradient(160deg,#17233e,#10182c); border-color:#ffffff12; box-shadow:0 5px 16px #0002; transition:transform .18s ease,border-color .18s ease; }
+    .card:active { transform:scale(.985); }
+    .poster-wrap { background:linear-gradient(145deg,#24375d,#111a30); }
+    .poster-img { opacity:0; transition:opacity .22s ease; }
+    .poster-img.loaded { opacity:1; }
+    .poster-fallback { background:linear-gradient(145deg,#26395e,#10182c); font-weight:700; line-height:1.4; }
+    .badge { border:1px solid #f6c96b44; }
+    .info { padding:9px 8px 10px; }
+    .title { font-size:12px; line-height:1.35; }
+    .meta { font-size:10px; }
+    .bottom-nav { padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+    .modal { backdrop-filter:blur(5px); }
+    .sheet { max-height:88vh; border:1px solid #ffffff14; background:linear-gradient(160deg,#172541,#0e172b); padding:18px 16px calc(20px + env(safe-area-inset-bottom)); }
+    .detail-layout { display:grid; grid-template-columns:104px 1fr; gap:13px; margin:14px 0 8px; }
+    .detail-poster { width:104px; aspect-ratio:2/3; object-fit:cover; border-radius:12px; background:#26395e; }
+    .detail-description { color:#aebbd1; font-size:12px; line-height:1.5; }
+    .empty-state { grid-column:1/-1; text-align:center; padding:30px 14px; border:1px dashed #ffffff24; border-radius:15px; color:#a8b5ce; font-size:13px; }
+    #snow { opacity:.72; }
+    @media (min-width:650px) { .grid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:13px; } .title { font-size:13px; } .app { padding:0 8px; } }
+    @media (max-width:360px) { body { padding-left:9px; padding-right:9px; } .grid { gap:7px; } .title { font-size:11px; } .pill-btn { padding:7px 9px; font-size:12px; } }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
   </style>
 </head>
 <body>
@@ -123,11 +167,22 @@
   <audio id="bgMusic" src="./music.mp3" loop preload="none"></audio>
 
   <div class="app">
+    <header class="brand-head">
+      <div class="brand-mark">🎬</div>
+      <div class="brand-copy"><strong>TARJIMA KINOLAR</strong><span>Siz izlagan kino — shu yerda</span></div>
+      <button id="settingsBtn" class="settings-btn" type="button" aria-label="Sozlamalar">⚙️</button>
+    </header>
+    <div id="settingsPanel" class="settings-panel" hidden>
+      <div class="settings-title">Ko‘rinish sozlamalari</div>
+      <label class="setting-row"><span>❄️ Qor effekti</span><input id="snowToggle" type="checkbox" checked></label>
+      <label class="setting-row"><span>🎵 Fon musiqasi</span><input id="musicToggle" type="checkbox"></label>
+      <div class="settings-note">Musiqa faqat o‘zingiz yoqqaningizda ijro etiladi.</div>
+    </div>
     <div class="top-bar">
       <button class="pill-btn active" data-section="all" type="button">🎬 Kinolar</button>
       <button class="pill-btn" data-section="popular" type="button">🔥 Ommabop</button>
       <button class="pill-btn" data-section="new" type="button">🆕 Yangi</button>
-      <button id="musicBtn" class="pill-btn" type="button" style="margin-left:auto;">🔇 Musiqa</button>
+      <button id="musicBtn" class="pill-btn" type="button" style="margin-left:auto;">🎵 Musiqa: OFF</button>
     </div>
 
     <div class="search-wrap">
@@ -257,6 +312,10 @@
           </div>
           <button class="pill-btn" onclick="closeModal()">✕</button>
         </div>
+        <div class="detail-layout">
+          ${(m.poster_url || defaultPoster) ? `<img class="detail-poster" src="${esc(String(m.poster_url || defaultPoster))}" alt="${esc(m.name)}" onerror="this.style.display='none'" />` : `<div class="detail-poster poster-fallback">${esc(m.name)}</div>`}
+          <div class="detail-description">${esc(m.description || m.caption || 'Ushbu filmni Telegram bot orqali tomosha qilishingiz mumkin.')}<div style="margin-top:9px;color:#e9bd65;font-weight:700">${esc(m.year || '')} ${m.year ? '•' : ''} ${esc(m.country || 'Jahon')}</div></div>
+        </div>
         <div class="sheet-actions">
           <button class="hero-btn" onclick="openInBot('${esc(m.code)}')">▶️ Botda ko‘rish</button>
           <button class="pill-btn" onclick="toggleSave('${esc(m.code)}')">${isSaved ? "✅ Saqlangan" : "🔖 Saqlash"}</button>
@@ -267,7 +326,8 @@
             <div class="card" onclick="openDetail('${esc(s.code)}')">
               <div class="poster-wrap">
                 <span class="badge">#${esc(s.code)}</span>
-                <div class="poster-fallback">${esc(s.name)}</div>
+                ${s.poster_url ? `<img class="poster-img loaded" src="${esc(s.poster_url)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">` : ''}
+                <div class="poster-fallback" ${s.poster_url ? 'style="display:none"' : ''}>${esc(s.name)}</div>
               </div>
               <div class="info"><div class="title">${esc(s.name)}</div></div>
             </div>`).join("")}
@@ -292,11 +352,6 @@
         return okQ && okG && okC;
       });
 
-      let isFallback = false;
-      if (!list.length && activeTab === "catalog" && allMovies.length) {
-        list = [...allMovies].sort((a, b) => Number(b.views || 0) - Number(a.views || 0)).slice(0, 9);
-        isFallback = true;
-      }
 
       const h = weeklyMovie || allMovies[0];
       if (h) {
@@ -306,14 +361,12 @@
       }
 
       if (!list.length) {
-        grid.innerHTML = "";
-        statusEl.textContent = activeTab === "saved" ? "Hozircha saqlangan kinolar yo‘q." : "Hozircha kinolar yo‘q.";
+        grid.innerHTML = `<div class="empty-state">${activeTab === "saved" ? "🔖 Hozircha saqlangan kinolar yo‘q." : "🔎 Mos kino topilmadi. Boshqa nom yoki janrni sinab ko‘ring."}</div>`;
+        statusEl.textContent = activeTab === "saved" ? "Saqlanganlar" : "Qidiruv natijasi";
         return;
       }
 
-      statusEl.textContent = isFallback
-        ? "Aniq mos kelmagani uchun TOP kinolar ko‘rsatildi"
-        : `Topildi: ${list.length} ta kino`;
+      statusEl.textContent = `Topildi: ${list.length} ta kino`;
 
       grid.innerHTML = list.map(m => {
         const poster = String(m.poster_url || defaultPoster || "").trim();
@@ -334,6 +387,10 @@
             </div>
           </div>`;
       }).join("");
+      grid.querySelectorAll(".poster-img").forEach(img => {
+        if (img.complete && img.naturalWidth > 0) img.classList.add("loaded");
+        img.addEventListener("load", () => img.classList.add("loaded"), { once: true });
+      });
     }
 
     async function loadMovies() {
@@ -360,7 +417,8 @@
         }));
         render();
       } catch (err) {
-        statusEl.textContent = "Bazadan yuklab bo‘lmadi: " + err.message;
+        statusEl.textContent = "Kinolarni yuklab bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.";
+        grid.innerHTML = `<div class="empty-state">⚠️ Server bilan aloqa yo‘q.<br><br><button class="hero-btn" onclick="loadMovies()">Qayta yuklash</button></div>`;
       }
     }
 
@@ -395,24 +453,62 @@
     qInput.oninput = () => { clearBtn.classList.toggle("visible", qInput.value.length > 0); render(); };
     clearBtn.onclick = () => { qInput.value = ""; clearBtn.classList.remove("visible"); render(); qInput.focus(); };
 
-    musicBtn.onclick = async () => {
-      if (!musicPlaying) {
-        try { await bgMusic.play(); musicPlaying = true; musicBtn.textContent = "🔊 Musiqa"; } catch {}
-      } else { bgMusic.pause(); musicPlaying = false; musicBtn.textContent = "🔇 Musiqa"; }
-    };
+    const settingsBtn = document.getElementById("settingsBtn");
+    const settingsPanel = document.getElementById("settingsPanel");
+    const snowToggle = document.getElementById("snowToggle");
+    const musicToggle = document.getElementById("musicToggle");
+    let snowEnabled = localStorage.getItem("kino_snow") !== "off";
+    let musicEnabled = false;
+    snowToggle.checked = snowEnabled;
+    musicToggle.checked = false;
+    settingsBtn.onclick = () => { settingsPanel.hidden = !settingsPanel.hidden; };
 
-    const canvas = document.getElementById("snow"), ctx = canvas.getContext("2d");
-    let flakes = [];
-    function resizeSnow() {
-      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
-      flakes = Array.from({ length: 28 }, () => ({ x: Math.random()*canvas.width, y: Math.random()*canvas.height, r: 1.2+Math.random()*2, s: 0.5+Math.random(), d: (Math.random()-0.5)*0.6 }));
+    function setMusic(on) {
+      if (!on) {
+        bgMusic.pause(); musicPlaying = false; musicEnabled = false;
+        musicBtn.textContent = "🎵 Musiqa: OFF"; musicToggle.checked = false;
+        localStorage.setItem("kino_music", "off"); return;
+      }
+      bgMusic.play().then(() => {
+        musicPlaying = true; musicEnabled = true; musicBtn.textContent = "🔊 Musiqa: ON";
+        musicToggle.checked = true; localStorage.setItem("kino_music", "on");
+      }).catch(() => {
+        musicPlaying = false; musicEnabled = false; musicToggle.checked = false;
+        musicBtn.textContent = "🎵 Musiqa: OFF";
+      });
     }
-    resizeSnow(); window.addEventListener("resize", resizeSnow);
-    (function drawSnow() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "rgba(255,255,255,0.68)";
-      for (const f of flakes) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2); ctx.fill(); f.y += f.s; f.x += f.d; if (f.y > canvas.height) f.y = -4; if (f.x < 0) f.x = canvas.width; if (f.x > canvas.width) f.x = 0; }
-      requestAnimationFrame(drawSnow);
-    })();
+    musicBtn.onclick = () => setMusic(!musicPlaying);
+    musicToggle.onchange = () => setMusic(musicToggle.checked);
+
+    const canvas = document.getElementById("snow"), ctx = canvas.getContext("2d", { alpha: true });
+    let flakes = [], snowFrame = 0, lastSnowFrame = 0;
+    function resizeSnow() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.floor(window.innerWidth * dpr); canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = window.innerWidth + "px"; canvas.style.height = window.innerHeight + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.min(24, Math.max(10, Math.floor(window.innerWidth / 18)));
+      flakes = Array.from({ length: count }, () => ({ x: Math.random()*window.innerWidth, y: Math.random()*window.innerHeight, r: 0.8+Math.random()*1.5, s: 0.35+Math.random()*0.55, d: (Math.random()-0.5)*0.35 }));
+    }
+    function stopSnow() { if (snowFrame) cancelAnimationFrame(snowFrame); snowFrame = 0; ctx.clearRect(0,0,window.innerWidth,window.innerHeight); }
+    function drawSnow(now) {
+      if (!snowEnabled || document.hidden) { stopSnow(); return; }
+      snowFrame = requestAnimationFrame(drawSnow);
+      if (now - lastSnowFrame < 45) return; // ~22 FPS: yengil animatsiya
+      lastSnowFrame = now;
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      for (const f of flakes) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2); ctx.fill(); f.y += f.s; f.x += f.d; if (f.y > window.innerHeight + 4) { f.y = -4; f.x = Math.random()*window.innerWidth; } if (f.x < 0) f.x = window.innerWidth; if (f.x > window.innerWidth) f.x = 0; }
+    }
+    function applySnow() {
+      if (snowEnabled) { canvas.style.display = "block"; if (!snowFrame && !document.hidden) snowFrame = requestAnimationFrame(drawSnow); }
+      else { canvas.style.display = "none"; stopSnow(); }
+      snowToggle.checked = snowEnabled; localStorage.setItem("kino_snow", snowEnabled ? "on" : "off");
+    }
+    snowToggle.onchange = () => { snowEnabled = snowToggle.checked; applySnow(); };
+    document.addEventListener("visibilitychange", () => { if (document.hidden) stopSnow(); else if (snowEnabled) applySnow(); });
+    window.addEventListener("resize", () => { resizeSnow(); if (snowEnabled) applySnow(); }, { passive: true });
+    resizeSnow(); applySnow();
 
     loadMovies();
   </script>
