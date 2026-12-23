@@ -36,11 +36,11 @@
     .seg{display:flex;gap:8px;margin-bottom:12px}
     .seg button{flex:1;padding:9px 10px;border-radius:12px;border:1px solid var(--line);background:#141926;color:#cbd5e1;font-size:12px;font-weight:700}
     .seg button.active{background:#ff8a00;color:#120d06;border-color:transparent}
-    .spotlight{position:relative;border-radius:20px;overflow:hidden;border:1px solid #ffffff1c;background:#121829;margin-bottom:10px;padding:0;display:block}.spotlight-track{display:flex;flex-direction:row;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pinch-zoom}.spotlight-track::-webkit-scrollbar{display:none}.spot-slide{position:relative;flex:0 0 100%;width:100%;scroll-snap-align:start;scroll-snap-stop:always;display:grid;grid-template-columns:1.25fr .82fr;gap:12px;align-items:center;padding:14px;min-height:172px}
+    .spotlight{position:relative;border-radius:22px;overflow:hidden;border:1px solid #ffffff1c;background:#121829;padding:16px;display:grid;grid-template-columns:1.25fr .85fr;gap:14px;align-items:center;margin-bottom:14px;min-height:205px}
     .spot-tag{display:inline-flex;align-items:center;gap:6px;background:#ffffff18;backdrop-filter:blur(6px);padding:5px 10px;border-radius:999px;font-size:11px;font-weight:700}
     .spotlight h2{margin:10px 0 6px;font-size:21px;line-height:1.15}
     .spot-meta{font-size:12px;color:#dbe4f3;margin-bottom:12px}
-    .spot-poster{width:100%;aspect-ratio:2/3;max-height:155px;object-fit:cover;border-radius:12px;box-shadow:0 10px 24px #0009;cursor:pointer}
+    .spot-poster{width:100%;aspect-ratio:2/3;max-height:185px;object-fit:cover;border-radius:14px;box-shadow:0 12px 30px #0009;cursor:pointer}
     .dots{display:flex;justify-content:center;gap:6px;margin:0 0 16px}
     .dot{width:7px;height:7px;border-radius:99px;background:#ffffff30;border:0;padding:0}.dot.active{width:20px;background:var(--accent)}
     .sec-head{display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px}
@@ -225,77 +225,23 @@
     function renderSpotlight(){
       const top = [...movies].sort((a,b) => Number(b.views||0) - Number(a.views||0)).slice(0, 5);
       const box = document.getElementById("spotlight"), dots = document.getElementById("dots");
-      if (!top.length) {
-        if (box) box.innerHTML = "";
-        if (dots) dots.innerHTML = "";
-        return;
-      }
-      if (spotIdx >= top.length) spotIdx = 0;
-      if (spotIdx < 0) spotIdx = top.length - 1;
-
-      const slides = top.map((m, i) => {
-        const poster = m.poster_url || defaultPoster || "";
-        return `
-          <div class="spot-slide" data-spot-index="${i}">
-            ${poster ? `<img class="spot-bg" src="${esc(poster)}" alt="" />` : ""}
-            <div class="spot-content">
-              <div class="spot-badge">🔥 Hafta top #${i + 1}</div>
-              <h2>${esc(m.name)}</h2>
-              <div class="spot-meta">
-                ${m.year ? `<span>${esc(m.year)}</span>` : ""}
-                ${m.country ? `<span>• ${esc(m.country)}</span>` : ""}
-                <span>• 👁 ${Number(m.views||0)}</span>
-              </div>
-              <div class="spot-actions">
-                <button class="btn-play" data-open="${esc(m.code)}" type="button">▶ Ko'rish</button>
-                <button class="btn-save" data-save="${esc(m.code)}" type="button">${saved.includes(String(m.code)) ? "★ Saqlangan" : "☆ Saqlash"}</button>
-              </div>
-            </div>
-            ${poster ? `<img class="spot-poster" src="${esc(poster)}" alt="${esc(m.name)}" data-open="${esc(m.code)}" />` : ""}
-          </div>`;
-      }).join("");
-
-      const trackId = "spotTrack";
-      const prevTrack = document.getElementById(trackId);
-      const signature = top.map(m => String(m.code)).join(",");
-      if (!prevTrack || prevTrack.dataset.sig !== signature) {
-        box.innerHTML = `<div id="${trackId}" class="spotlight-track" data-sig="${esc(signature)}">${slides}</div>`;
-        const track = document.getElementById(trackId);
-        let scrollTimer = null;
-        track.addEventListener("scroll", () => {
-          clearTimeout(scrollTimer);
-          scrollTimer = setTimeout(() => {
-            const w = track.clientWidth || 1;
-            const idx = Math.round(track.scrollLeft / w);
-            if (idx !== spotIdx && idx >= 0 && idx < top.length) {
-              spotIdx = idx;
-              updateDots();
-              if (window.Telegram?.WebApp?.HapticFeedback) {
-                try { Telegram.WebApp.HapticFeedback.selectionChanged(); } catch {}
-              }
-            }
-          }, 60);
-        }, { passive: true });
-      }
-
-      function updateDots(){
-        if (!dots) return;
-        dots.innerHTML = top.map((_,i) => `<button class="dot ${i===spotIdx?'active':''}" data-dot="${i}" aria-label="Slide ${i+1}" type="button"></button>`).join("");
-      }
-      updateDots();
-
-      const track = document.getElementById(trackId);
-      if (track) {
-        track.scrollTo({ left: spotIdx * (track.clientWidth || 0), behavior: "smooth" });
-      }
-
+      if (!top.length) return;
+      spotIdx %= top.length;
+      const m = top[spotIdx];
+      const poster = m.poster_url || defaultPoster || "";
+      box.style.backgroundImage = poster ? `linear-gradient(90deg,#090d18f0 0%,#121a2fd4 58%,#090d1888 100%),url("${poster.replace(/"/g,"")}")` : "";
+      box.style.backgroundSize = "cover"; box.style.backgroundPosition = "center";
+      box.innerHTML = `
+        <div>
+          <span class="spot-tag">🏆 Hafta TOP #${spotIdx + 1}</span>
+          <h2>${esc(m.name)}</h2>
+          <div class="spot-meta">${esc(m.year || "")} ${m.year?"•":""} ${esc(m.genre || "Kino")} • 👁 ${m.views || 0}</div>
+          <button class="pill gold" data-open="${esc(m.code)}">📥 Botga yuborish</button>
+        </div>
+        ${poster ? `<img class="spot-poster" src="${esc(poster)}" alt="${esc(m.name)}" data-open="${esc(m.code)}" />` : ""}`;
+      dots.innerHTML = top.map((_,i) => `<button class="dot ${i===spotIdx?'active':''}" data-dot="${i}" aria-label="Slide ${i+1}"></button>`).join("");
       clearInterval(spotTimer);
-      spotTimer = setInterval(() => {
-        spotIdx = (spotIdx + 1) % top.length;
-        const tr = document.getElementById(trackId);
-        if (tr) tr.scrollTo({ left: spotIdx * (tr.clientWidth || 0), behavior: "smooth" });
-        updateDots();
-      }, 5000);
+      spotTimer = setInterval(() => { spotIdx = (spotIdx + 1) % top.length; renderSpotlight(); }, 5000);
     }
 
     function renderCollections(){
