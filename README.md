@@ -44,3 +44,28 @@ psycopg2-binary>=2.9.0
 - Qidiruvda mos natija bo‘lmasa, aloqasiz TOP kinolar ko‘rsatilmaydi.
 
 Eslatma: posterlarning haqiqiy chiqishi bazadagi `poster_url` qiymatlari va Telegram media fayllarining mavjudligiga bog‘liq. Yangilangan interfeys mavjud poster URL'larini ko‘rsatadi, lekin bazada posteri umuman biriktirilmagan kinoga haqiqiy poster yaratmaydi.
+
+## Baza kanaliga kino va poster joylash (yangilangan format)
+
+Kino videosini baza kanaliga quyidagi caption bilan yuboring:
+
+```text
+#KINO
+Nomi: Film nomi
+Kodi: 1025
+Janr: Jangari, Drama
+Davlat: AQSH
+Yil: 2025
+Tavsif: Film haqida qisqa ma'lumot.
+```
+
+Poster uchun avval kino bazaga qo'shilgan bo'lishi kerak. Keyin poster rasmini alohida xabar qilib yuboring va captioniga yozing:
+
+```text
+#POSTER
+Kodi: 1025
+```
+
+Serial uchun avval serialning birinchi videosini `#SERIAL` tegi va `Nomi`, `Kodi`, `Janr`, `Davlat`, `Yil` maydonlari bilan yuboring. Keyingi qismlarni `#QISM` tegi bilan, `Kodi` maydonida shu serial kodini ko'rsatib yuboring. Eski `kod|nom|janr|davlat|yil` caption formati ham saqlangan.
+
+Botdan kino qo'shish jarayonida ham poster rasmini video bilan birga yuborish mumkin: rasm poster sifatida saqlanadi, video esa ko'rish uchun qism bo'lib qoladi.

@@ -236,7 +236,7 @@
 
     const API_BASE_URL = "";
     const BOT_USERNAME = "tarjimakinolar15_bot";
-    const CACHE_KEY = "kino_cache_v1";
+    const CACHE_KEY = "kino_cache_v2";
     const CACHE_TTL = 5 * 60 * 1000; // 5 daqiqa kesh (API va DB limitini tejaydi)
 
     const grid = document.getElementById("grid");
@@ -265,7 +265,27 @@
       return String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    const norm = s => String(s || "").toLowerCase().replace(/[‘’ʻʼ`]/g, "'");
+    const norm = s => String(s || "")
+      .toLowerCase()
+      .replace(/[‘’ʻʼ`]/g, "'")
+      .replace(/[ʻʼ’‘]/g, "'")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    function splitMeta(value) {
+      return String(value || "").split(/[,;|/]/).map(v => v.trim()).filter(Boolean);
+    }
+
+    function buildFilterChips() {
+      const genres = [...new Set(allMovies.flatMap(m => splitMeta(m.genre)))].sort((a,b) => a.localeCompare(b, 'uz'));
+      const countries = [...new Set(allMovies.flatMap(m => splitMeta(m.country)))].sort((a,b) => a.localeCompare(b, 'uz'));
+      const genreBox = document.getElementById("genres");
+      const countryBox = document.getElementById("countries");
+      genreBox.innerHTML = `<button class="chip active" data-genre="">Barchasi</button>` + genres.map(g => `<button class="chip" data-genre="${esc(g)}">${esc(g)}</button>`).join("");
+      countryBox.innerHTML = `<button class="chip active" data-country="">🌍 Barchasi</button>` + countries.map(c => `<button class="chip" data-country="${esc(c)}">${esc(c)}</button>`).join("");
+      activeGenre = "";
+      activeCountry = "";
+    }
 
     function openInBot(code, part = 1) {
       const url = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(code)}${part > 1 ? "_p" + part : ""}`;
@@ -347,8 +367,8 @@
 
       let list = source.filter(m => {
         const okQ = !q || `${m.code} ${m.name} ${m.genre || ""} ${m.country || ""}`.toLowerCase().includes(q);
-        const okG = !activeGenre || `${m.genre || ""} ${m.name || ""}`.toLowerCase().includes(activeGenre);
-        const okC = !activeCountry || norm(m.country).includes(activeCountry);
+        const okG = !activeGenre || splitMeta(m.genre).some(g => norm(g) === norm(activeGenre));
+        const okC = !activeCountry || splitMeta(m.country).some(c => norm(c) === norm(activeCountry));
         return okQ && okG && okC;
       });
 
@@ -398,6 +418,7 @@
         const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
         if (cached && Date.now() - cached.time < CACHE_TTL && Array.isArray(cached.movies)) {
           allMovies = cached.movies;
+          buildFilterChips();
           weeklyMovie = cached.weekly_movie || null;
           defaultPoster = cached.default_poster_url || "";
           render();
@@ -410,6 +431,7 @@
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || "API xatosi");
         allMovies = Array.isArray(data.movies) ? data.movies : [];
+        buildFilterChips();
         weeklyMovie = data.weekly_movie || null;
         defaultPoster = data.default_poster_url || "";
         sessionStorage.setItem(CACHE_KEY, JSON.stringify({

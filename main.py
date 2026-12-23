@@ -385,29 +385,76 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         return
 
     caption = (msg.caption or msg.text or "").strip()
-    if "|" not in caption:
+    if not caption:
         return
 
-    code, rest = [p.strip() for p in caption.split("|", 1)]
-    if not code.isdigit() or not rest:
+    # New readable format: a standalone poster message linked by the movie code.
+    if msg.photo and caption.upper().startswith("#POSTER"):
+        fields = {}
+        for line in caption.splitlines()[1:]:
+            if ":" in line:
+                key, value = line.split(":", 1)
+                fields[key.strip().lower()] = value.strip()
+        code = fields.get("kodi") or fields.get("kod") or fields.get("code")
+        if code:
+            try:
+                ok = update_movie_poster(code, "tg:" + msg.photo[-1].file_id)
+                if ok:
+                    logger.info("Baza kanaldan poster yangilandi: kod %s", code)
+                else:
+                    logger.warning("Poster uchun kino kodi topilmadi: %s", code)
+            except Exception:
+                logger.exception("Baza kanaldan poster saqlashda xato")
         return
 
     item = extract_media(msg)
-    if not item:
+    if not item or item.get("type") == "photo":
         return
-    first, _, description = rest.partition("\n")
-    fields = [x.strip() for x in first.split("|")] + ["", "", ""]
-    name, genre, country, year = fields[:4]
-    name = name[:100]
+
+    # Backward compatibility: old caption format: code|name|genre|country|year
+    if "|" in caption and caption.split("|", 1)[0].strip().isdigit():
+        code, rest = [p.strip() for p in caption.split("|", 1)]
+        first, _, description = rest.partition("\n")
+        fields = [x.strip() for x in first.split("|")] + ["", "", ""]
+        name, genre, country, year = fields[:4]
+    else:
+        # New labelled format: #KINO / #SERIAL / #QISM followed by key:value lines.
+        lines = caption.splitlines()
+        tag = lines[0].strip().upper() if lines else ""
+        if tag not in ("#KINO", "#SERIAL", "#QISM"):
+            return
+        fields = {}
+        description_lines = []
+        for line in lines[1:]:
+            if ":" in line:
+                key, value = line.split(":", 1)
+                fields[key.strip().lower()] = value.strip()
+            elif line.strip():
+                description_lines.append(line.strip())
+        code = fields.get("kodi") or fields.get("kod") or fields.get("code")
+        name = fields.get("nomi") or fields.get("name") or ""
+        genre = fields.get("janr") or fields.get("janri") or fields.get("genre") or ""
+        country = fields.get("davlat") or fields.get("davlati") or fields.get("country") or ""
+        year = fields.get("yil") or fields.get("year") or ""
+        description = fields.get("tavsif") or fields.get("tavsifi") or "\n".join(description_lines)
+        if code and not name and tag == "#QISM":
+            existing = get_movies(code, count_view=False)
+            name = existing[0]["name"] if existing else ""
+        if not code or not name:
+            logger.warning("Baza kanal posti: Kodi yoki nomi yo'q yoki serial avval ro'yxatdan o'tmagan")
+            return
+
+    if not str(code).strip() or not str(name).strip():
+        return
     item["caption"] = description.strip()
 
     try:
         append_movies_to_db(code, name, [item])
         if genre or country or year:
             update_movie_info(code, genre, country, year)
-        logger.info(f"Baza kanaldan saqlandi: kod {code}")
-    except Exception as e:
-        logger.error(f"Kanal postini saqlashda xatolik: {e}")
+        logger.info("Baza kanaldan saqlandi: kod %s", code)
+    except Exception:
+        logger.exception("Kanal postini saqlashda xatolik")
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):

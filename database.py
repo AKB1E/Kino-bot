@@ -212,23 +212,22 @@ def get_top_movies(limit=10):
 
 
 def save_movies_to_db(code, name, media_list):
+    """Save media for a title; photo messages are treated as its poster."""
     code_str = str(code).strip()
+    poster_items = [x for x in media_list if x.get("type") == "photo" and x.get("file_id")]
+    video_items = [x for x in media_list if x.get("type") != "photo"]
+    poster = "tg:" + poster_items[-1]["file_id"] if poster_items else DEFAULT_POSTER_URL
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM movies WHERE code = %s;", (code_str,))
-            for idx, item in enumerate(media_list):
+            for idx, item in enumerate(video_items):
                 cur.execute("""
                     INSERT INTO movies (code, name, media_type, file_id, caption, poster_url, part_order)
                     VALUES (%s, %s, %s, %s, %s, %s, %s);
                 """, (
-                    code_str,
-                    name,
-                    item.get("type", "video"),
-                    item.get("file_id", ""),
-                    item.get("caption", ""),
-                    DEFAULT_POSTER_URL,
-                    idx,
+                    code_str, name, item.get("type", "video"), item.get("file_id", ""),
+                    item.get("caption", ""), poster, idx,
                 ))
         conn.commit()
     finally:
@@ -236,27 +235,26 @@ def save_movies_to_db(code, name, media_list):
 
 
 def append_movies_to_db(code, name, media_list):
+    """Append parts; any photo in the batch updates the title poster, not a playable part."""
     code_str = str(code).strip()
+    poster_items = [x for x in media_list if x.get("type") == "photo" and x.get("file_id")]
+    part_items = [x for x in media_list if x.get("type") != "photo"]
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT COALESCE(MAX(part_order), -1) AS max_order, COALESCE(MAX(poster_url), '') AS poster FROM movies WHERE code = %s;", (code_str,))
             meta = cur.fetchone() or {}
             start_order = int(meta.get("max_order", -1)) + 1
-            poster = meta.get("poster") or DEFAULT_POSTER_URL
-
-            for offset, item in enumerate(media_list):
+            poster = "tg:" + poster_items[-1]["file_id"] if poster_items else (meta.get("poster") or DEFAULT_POSTER_URL)
+            if poster_items:
+                cur.execute("UPDATE movies SET poster_url = %s WHERE code = %s;", (poster, code_str))
+            for offset, item in enumerate(part_items):
                 cur.execute("""
                     INSERT INTO movies (code, name, media_type, file_id, caption, poster_url, part_order)
                     VALUES (%s, %s, %s, %s, %s, %s, %s);
                 """, (
-                    code_str,
-                    name,
-                    item.get("type", "video"),
-                    item.get("file_id", ""),
-                    item.get("caption", ""),
-                    poster,
-                    start_order + offset,
+                    code_str, name, item.get("type", "video"), item.get("file_id", ""),
+                    item.get("caption", ""), poster, start_order + offset,
                 ))
         conn.commit()
     finally:

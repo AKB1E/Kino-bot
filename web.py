@@ -1,5 +1,5 @@
 import os, re, json, logging, urllib.request
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from database import get_catalog_movies_v2, get_movies, DEFAULT_POSTER_URL
 from config import BOT_TOKEN
 
@@ -33,7 +33,12 @@ def respond(target, range_header=None):
         if path == "/health":
             return 200, {"Content-Type": "text/plain"}, b"OK"
         if path == "/api/movies":
-            movies = get_catalog_movies_v2(limit=2000)
+            params = parse_qs(urlsplit(target).query)
+            one = lambda key, default="": (params.get(key) or [default])[0]
+            movies = get_catalog_movies_v2(
+                q=one("q"), genre=one("genre"), country=one("country"),
+                section=one("section", "all"), limit=min(int(one("limit", "2000") or 2000), 2000)
+            )
             for m in movies:
                 m["poster_url"] = public_poster(m["code"], m.get("poster_url"))
             top = max(movies, key=lambda m: int(m.get("views") or 0), default=None)
@@ -41,10 +46,12 @@ def respond(target, range_header=None):
                                "default_poster_url": DEFAULT_POSTER_URL}, default=str).encode()
             return 200, {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}, body
         if path.startswith("/poster/"):
-            parts = get_movies(path[8:], count_view=False)
-            url = next((p["poster_url"] for p in parts if (p.get("poster_url") or "").startswith("tg:")), "")
+            code = path[len("/poster/"):].strip("/")
+            parts = get_movies(code, count_view=False)
+            url = next((p.get("poster_url") or "" for p in parts if (p.get("poster_url") or "").startswith("tg:")), "")
             if url:
-                return 200, {"Content-Type": "image/jpeg", "Cache-Control": "max-age=86400"}, telegram_file(url[3:])
+                data = telegram_file(url[3:])
+                return 200, {"Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400"}, data
         if path in FILES:
             name, ctype = FILES[path]
             with open(os.path.join(ROOT, name), "rb") as f:
