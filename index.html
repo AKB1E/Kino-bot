@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kino Katalog</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 12px;
+    }
+    .search {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 15px;
+      margin-bottom: 12px;
+    }
+    .status {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .card {
+      background: #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .poster-wrap {
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      background: #334155;
+      position: relative;
+      overflow: hidden;
+    }
+    .poster-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .poster-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #cbd5e1;
+      text-align: center;
+      padding: 6px;
+      box-sizing: border-box;
+    }
+    .info {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+    }
+    .title {
+      font-size: 12px;
+      font-weight: bold;
+      line-height: 1.25;
+    }
+    .meta {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    button {
+      margin-top: auto;
+      width: 100%;
+      padding: 7px 6px;
+      border: 0;
+      border-radius: 8px;
+      background: #eab308;
+      color: #0f172a;
+      font-weight: bold;
+      font-size: 11px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <input id="q" class="search" type="text" placeholder="Kino nomi yoki kodi..." />
+  <div id="status" class="status">Yuklanmoqda...</div>
+  <div id="grid" class="grid"></div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) tg.expand();
+
+    const API_BASE_URL = "https://kino-bot-webapp.onrender.com";
+    const BOT_USERNAME = "@tarjimakinolar15_bot";
+
+    const grid = document.getElementById("grid");
+    const statusEl = document.getElementById("status");
+    const qInput = document.getElementById("q");
+
+    let defaultPoster = "";
+    let timer = null;
+
+    function escapeHtml(text) {
+      return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function render(movies) {
+      if (!movies.length) {
+        grid.innerHTML = "";
+        statusEl.textContent = "Kino topilmadi.";
+        return;
+      }
+
+      statusEl.textContent = `Topildi: ${movies.length} ta kino`;
+
+      grid.innerHTML = movies.map((m) => {
+        const poster = (m.poster_url || defaultPoster || "").trim();
+        const safeName = escapeHtml(m.name);
+        const safeCode = escapeHtml(m.code);
+        const parts = Number(m.parts_count || 1);
+
+        const posterHtml = poster
+          ? `<img class="poster-img" src="${escapeHtml(poster)}" alt="${safeName}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+             <div class="poster-fallback" style="display:none;">Rasm yo'q<br>#${safeCode}</div>`
+          : `<div class="poster-fallback">Rasm yo'q<br>#${safeCode}</div>`;
+
+        return `
+          <div class="card">
+            <div class="poster-wrap">${posterHtml}</div>
+            <div class="info">
+              <div class="title">${safeName}</div>
+              <div class="meta">Kod: ${safeCode} • ${parts} qism</div>
+              <button onclick="sendToBot('${safeCode}')">Botga yuborish</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function loadMovies(query = "") {
+      statusEl.textContent = "Yuklanmoqda...";
+      try {
+        const url = `${API_BASE_URL}/api/movies?q=${encodeURIComponent(query)}&limit=100`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "API xatosi");
+        }
+        defaultPoster = data.default_poster_url || "";
+        render(data.movies || []);
+      } catch (err) {
+        grid.innerHTML = "";
+        statusEl.textContent = "Bazadan yuklab bo'lmadi: " + err.message;
+      }
+    }
+
+    function sendToBot(code) {
+      const deepLink = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(code)}`;
+      if (tg && tg.openTelegramLink) {
+        tg.openTelegramLink(deepLink);
+      } else {
+        window.open(deepLink, "_blank");
+      }
+    }
+
+    qInput.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => loadMovies(qInput.value.trim()), 250);
+    });
+
+    loadMovies();
+  </script>
+</body>
+</html>
