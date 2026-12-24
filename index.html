@@ -5,78 +5,58 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tarjima Kinolar — Web App</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    :root{
-      --bg:#090b12;--card:#141926;--card2:#1c2336;--ink:#f8fafc;--muted:#9aa6bd;
-      --accent:#ff8a00;--accent2:#ffb84d;--gold:#f5bd55;--line:#ffffff16;
-      --safe:env(safe-area-inset-bottom,0px)
-    }
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;padding:0 0 calc(84px + var(--safe));background:radial-gradient(circle at 50% -10%,#251d3a 0%,#0d111c 45%,var(--bg) 100%);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
-    button,input{font:inherit}button{cursor:pointer}
-    .splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 35%,#1d2b52,#070a12 75%);transition:opacity .35s}
-    .splash.hide{opacity:0;pointer-events:none}
-    .tree{font-size:74px;filter:drop-shadow(0 0 28px #ff8a0066)}
-    .skip-btn{position:fixed;right:16px;bottom:calc(20px + var(--safe));border:1px solid #ffffff2b;background:#ffffff14;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700}
-    .app{width:min(100%,1100px);margin:auto;padding:12px 14px 24px}
-    .topbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
-    .pill{border:1px solid var(--line);background:#171c2b;color:#fff;border-radius:14px;padding:9px 13px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
-    .pill.gold{background:linear-gradient(135deg,#ffd57e,#e09826);color:#171209;border:0}
-    .pill.active{border-color:var(--accent);background:#ff8a0022;color:#ffbe6b}
-    .icon-btn{margin-left:auto;width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:#171c2b;color:#ff6b8b;font-size:16px}
-    .search-box{position:relative;display:flex;align-items:center;margin-bottom:12px}
-    .search-box input{width:100%;height:46px;padding:0 42px 0 38px;border-radius:15px;border:1px solid #ff8a0055;background:#141926;color:#fff;outline:none;font-size:14px}
-    .search-ico{position:absolute;left:13px;opacity:.75}
-    .clear-x{position:absolute;right:10px;width:28px;height:28px;border-radius:50%;border:0;background:#ffffff1a;color:#fff;display:none}
-    .clear-x.show{display:grid;place-items:center}
-    .cat-strip{display:flex;gap:10px;overflow:auto;padding:2px 0 12px;scrollbar-width:none}.cat-strip::-webkit-scrollbar{display:none}
-    .cat-item{flex:none;width:66px;display:flex;flex-direction:column;align-items:center;gap:6px;background:0;border:0;color:#cbd5e1;font-size:11px;font-weight:600}
-    .cat-tile{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:24px;background:#181e2e;border:1px solid var(--line)}
-    .cat-item.active .cat-tile{border-color:var(--accent);box-shadow:0 0 0 2px #ff8a0033}
-    .seg{display:flex;gap:8px;margin-bottom:12px}
-    .seg button{flex:1;padding:9px 10px;border-radius:12px;border:1px solid var(--line);background:#141926;color:#cbd5e1;font-size:12px;font-weight:700}
-    .seg button.active{background:#ff8a00;color:#120d06;border-color:transparent}
-    .spotlight{position:relative;border-radius:22px;overflow:hidden;border:1px solid #ffffff1c;background:#121829;padding:16px;display:grid;grid-template-columns:1.25fr .85fr;gap:14px;align-items:center;margin-bottom:14px;min-height:205px}
-    .spot-tag{display:inline-flex;align-items:center;gap:6px;background:#ffffff18;backdrop-filter:blur(6px);padding:5px 10px;border-radius:999px;font-size:11px;font-weight:700}
-    .spotlight h2{margin:10px 0 6px;font-size:21px;line-height:1.15}
-    .spot-meta{font-size:12px;color:#dbe4f3;margin-bottom:12px}
-    .spot-poster{width:100%;aspect-ratio:2/3;max-height:185px;object-fit:cover;border-radius:14px;box-shadow:0 12px 30px #0009;cursor:pointer}
-    .dots{display:flex;justify-content:center;gap:6px;margin:0 0 16px}
-    .dot{width:7px;height:7px;border-radius:99px;background:#ffffff30;border:0;padding:0}.dot.active{width:20px;background:var(--accent)}
-    .sec-head{display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px}
-    .sec-head h3{margin:0;font-size:16px}.sec-head span{font-size:12px;color:var(--muted)}
-    .h-row{display:flex;gap:10px;overflow:auto;padding-bottom:8px;scrollbar-width:none}.h-row::-webkit-scrollbar{display:none}
-    .col-card{flex:0 0 165px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card);cursor:pointer}
-    .col-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:2px;height:96px}
-    .col-thumbs img{width:100%;height:100%;object-fit:cover;background:#1e263b}
-    .col-info{padding:9px}.col-info strong{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.col-info small{color:var(--muted);font-size:11px}
-    .country-chip{flex:none;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border-radius:12px;border:1px solid var(--line);background:#151b2b;color:#fff;font-size:12px;font-weight:700}
-    .country-chip.active{border-color:var(--accent);background:#ff8a0022}
-    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-    @media(min-width:680px){.grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}}
-    .card{border-radius:15px;overflow:hidden;border:1px solid var(--line);background:var(--card);cursor:pointer}
-    .poster-box{position:relative;aspect-ratio:2/3;background:#182033}
-    .poster-box img{width:100%;height:100%;object-fit:cover;display:block}
-    .badge{position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:7px;background:#090d16d9;color:var(--gold);font-size:10px;font-weight:800}
-    .card-body{padding:8px}.card-title{font-size:12px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:31px}
-    .card-sub{font-size:10px;color:var(--muted);margin-top:4px}
-    .modal{position:fixed;inset:0;z-index:80;display:none;align-items:flex-end;background:#000b;backdrop-filter:blur(6px)}
-    .modal.open{display:flex}
-    .sheet{width:100%;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;background:linear-gradient(180deg,#1a2236,#0c101b);border:1px solid var(--line);padding:16px 16px calc(24px + var(--safe))}
-    .detail-top{display:grid;grid-template-columns:118px 1fr;gap:14px}
-    .detail-top img{width:118px;aspect-ratio:2/3;object-fit:cover;border-radius:14px}
-    .chips-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-    .tag{padding:4px 9px;border-radius:8px;background:#ffffff14;font-size:11px;color:#dbe4f3}
-    .range-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 8px}
-    .ep-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-bottom:10px}
-    .ep{position:relative;padding:10px 0;border-radius:10px;border:1px solid var(--line);background:#151c2e;color:#fff;font-weight:700;font-size:12px}
-    .ep.watched::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:#ff3b5c}
-    .toast{position:fixed;left:50%;bottom:calc(82px + var(--safe));transform:translateX(-50%) translateY(20px);z-index:120;background:#132a1e;color:#9ff7c4;border:1px solid #34d39955;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;white-space:nowrap}
-    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-    .bnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:space-around;padding:8px 12px calc(8px + var(--safe));background:#0a0e18f2;backdrop-filter:blur(14px);border-top:1px solid var(--line)}
-    .bnav button{border:0;background:0;color:var(--muted);font-size:12px;font-weight:700;padding:8px 16px;border-radius:12px}
-    .bnav button.active{background:#ff8a0022;color:var(--accent2)}
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;700&family=Unbounded:wght@600;700&display=swap" rel="stylesheet" />
+<style>
+:root{--bg:#120e1c;--card:#1d172c;--line:#ffffff14;--ink:#f5f1fb;--muted:#a59cb8;--accent:#ffc83d;--red:#ff5a67;--safe:env(safe-area-inset-bottom,0px);--head:Unbounded,system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Onest,system-ui,sans-serif;padding-bottom:calc(84px + var(--safe))}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;border:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{max-width:1100px;margin:auto;padding:14px 16px 24px}
+.splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--bg);transition:opacity .3s}
+.splash.hide{opacity:0;pointer-events:none}.tree{font-size:64px}.skip-btn{color:var(--muted)}
+.topbar,.cat-strip,.h-row,.range-tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.topbar{margin-bottom:10px}
+.pill,.cat-item,.country-chip{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:99px;background:var(--card);font-weight:600;font-size:13px}
+.pill.gold{background:var(--accent);color:#1b1305}.pill.active,.cat-item.active,.country-chip.active{background:var(--ink);color:var(--bg)}
+.icon-btn{margin-left:auto;flex:none;width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--red)}
+.search-box{position:sticky;top:0;z-index:40;display:flex;align-items:center;padding:6px 0 10px;background:var(--bg)}
+.search-box input{width:100%;height:50px;padding:0 46px 0 44px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.search-box input:focus{border-color:var(--accent);outline:0}
+.search-ico{position:absolute;left:15px}.clear-x{position:absolute;right:10px;display:none;font-size:22px}.clear-x.show{display:block}
+.cat-strip{margin-bottom:8px}.cat-tile{font-size:16px}
+.seg{display:flex;background:var(--card);border-radius:14px;padding:4px;margin-bottom:16px}
+.seg button{flex:1;padding:8px;border-radius:10px;color:var(--muted);font-weight:600}.seg button.active{background:var(--accent);color:#1b1305}
+.spotlight{display:grid;grid-template-columns:1fr 112px;gap:14px;align-items:center;min-height:200px;padding:18px;border-radius:22px;background-color:var(--card)}
+.spotlight:empty{display:none}
+.spot-tag{color:var(--accent);font-weight:700;font-size:12px}.spotlight h2{font:700 19px/1.3 var(--head);margin:8px 0;overflow-wrap:anywhere}
+.spot-meta{color:#d8d1e6;font-size:12px;margin-bottom:14px}
+.spot-poster{width:112px;aspect-ratio:2/3;object-fit:cover;border-radius:12px;box-shadow:0 14px 30px #0009}
+.dots{display:flex;justify-content:center;gap:6px;margin:10px 0}.dot{width:7px;height:7px;padding:0;border-radius:9px;background:#fff3}.dot.active{width:22px;background:var(--accent)}
+.sec-head{display:flex;justify-content:space-between;align-items:baseline;margin:24px 0 12px}
+.sec-head h3{margin:0;font:600 15px var(--head)}.sec-head span{color:var(--muted);font-size:12px}
+.col-card{flex:0 0 156px;background:var(--card);border-radius:16px;overflow:hidden;cursor:pointer}
+.col-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:2px;height:100px}.col-thumbs img{width:100%;height:100%;object-fit:cover}
+.col-info{padding:10px}.col-info strong,.col-info small{display:block}.col-info small{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 10px}@media(min-width:680px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.card{cursor:pointer;transition:transform .15s}.card:active{transform:scale(.96)}
+.poster-box{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--card)}
+.poster-box img{width:100%;height:100%;object-fit:cover}
+.badge{position:absolute;left:0;bottom:8px;padding:3px 10px 3px 8px;background:var(--accent);color:#1b1305;font:700 10px var(--head);border-right:3px dashed var(--bg)}
+.card-title{margin-top:8px;font-weight:600;font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-sub{color:var(--muted);font-size:11px}
+.modal{position:fixed;inset:0;z-index:80;display:none;align-items:flex-end;background:#000b}.modal.open{display:flex}
+.sheet{width:100%;max-width:640px;margin:auto auto 0;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;background:var(--card);padding:18px 16px calc(24px + var(--safe))}
+.sheet .pill{background:#ffffff12}.sheet .pill.gold{background:var(--accent)}.sheet .pill.active{background:var(--ink)}
+.detail-top{display:grid;grid-template-columns:118px 1fr;gap:14px}.detail-top img{width:118px;aspect-ratio:2/3;object-fit:cover;border-radius:12px}
+.chips-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.tag{padding:3px 9px;border-radius:8px;background:#ffffff12;font-size:11px}
+.range-tabs{margin:8px 0}.ep-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
+.ep{position:relative;height:44px;border-radius:10px;background:#ffffff12;font-weight:700}.ep.watched{color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + var(--safe));z-index:120;padding:12px;border-radius:12px;background:var(--ink);color:var(--bg);text-align:center;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}.toast.show{opacity:1}
+.bnav{position:fixed;inset:auto 0 0;z-index:60;display:flex;justify-content:center;gap:12px;padding:8px 12px calc(8px + var(--safe));background:#171223;border-top:1px solid var(--line)}
+.bnav button{flex:1;max-width:220px;padding:10px;border-radius:12px;color:var(--muted);font-weight:700}.bnav button.active{color:var(--accent);background:#ffc83d1a}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
   <div id="splash" class="splash">
@@ -89,7 +69,6 @@
   <div class="app">
     <div class="topbar">
       <button class="pill gold" data-reset="1" type="button">☰ Bo‘limlar</button>
-      <button class="pill" data-type="movie" type="button">🎬 Kinolar</button>
       <button class="pill" id="randomBtn" type="button">🎲 Tasodifiy</button>
       <button class="pill" id="musicToggleBtn" type="button">🎵 Musiqa</button>
       <button class="icon-btn" id="favTabBtn" type="button" title="Saqlanganlar">♥</button>
@@ -149,7 +128,7 @@
     ];
     const FLAGS = {"aqsh":"🇺🇸","uzbekiston":"🇺🇿","o‘zbekiston":"🇺🇿","turkiya":"🇹🇷","hindiston":"🇮🇳","janubiy koreya":"🇰🇷","rossiya":"🇷🇺","buyuk britaniya":"🇬🇧","fransiya":"🇫🇷","yaponiya":"🇯🇵"};
 
-    let movies = [], defaultPoster = "", activeCat = "all", activeMedia = "all", activeCountry = "", activeTab = "home", spotIdx = 0, spotTimer = null, epRangeStart = 0;
+    let movies = [], defaultPoster = "", activeCat = "all", activeMedia = "all", activeCountry = "", activeTab = "home", spotIdx = 0, spotTimer = null, epRangeStart = 0, sending = false;
     let saved = JSON.parse(localStorage.getItem("saved_codes") || "[]");
     let watched = JSON.parse(localStorage.getItem("watched_eps") || "{}");
 
@@ -178,8 +157,14 @@
 
     async function sendToBot(code, part = 1){
       const key = String(code);
-      watched[key] = [...new Set([...(watched[key] || []), part])];
-      localStorage.setItem("watched_eps", JSON.stringify(watched));
+      if (sending) return;
+      sending = true;
+      const mark = () => {
+        watched[key] = [...new Set([...(watched[key] || []), part])];
+        localStorage.setItem("watched_eps", JSON.stringify(watched));
+        if (document.getElementById("modal").classList.contains("open")) openDetail(key, false);
+      };
+      toast("Yuborilmoqda…");
 
       if (initData) {
         try {
@@ -190,11 +175,13 @@
           });
           const d = await r.json();
           if (r.ok && d.ok) {
+            mark(); sending = false;
             toast("✅ Kino botga yuborildi — chatni oching");
             return;
           }
         } catch {}
       }
+      sending = false; mark();
       fallbackDeepLink(code, part);
       toast("✈ Bot ochildi — kino yuboriladi");
     }
@@ -202,7 +189,7 @@
     function renderCats(){
       const el = document.getElementById("catStrip");
       el.innerHTML = CATS.map(c => `<button class="cat-item ${activeCat===c.id?'active':''}" data-cat="${c.id}" type="button"><span class="cat-tile">${c.ico}</span>${c.label}</button>`).join("");
-      el.onclick = e => { const b = e.target.closest("[data-cat]"); if(!b) return; activeCat = b.dataset.cat; if(activeCat==="serial") activeMedia="series"; renderCats(); renderSeg(); renderAll(); };
+      el.onclick = e => { const b = e.target.closest("[data-cat]"); if(!b) return; activeCat = b.dataset.cat; activeMedia = activeCat==="serial" ? "series" : "all"; renderCats(); renderSeg(); renderAll(); };
     }
 
     function renderSeg(){
@@ -217,7 +204,10 @@
       if (activeCountry) list = list.filter(m => (m.country || "").toLowerCase().includes(activeCountry));
       if (activeCat === "popular") list.sort((a,b) => Number(b.views||0) - Number(a.views||0));
       else if (activeCat === "new" || activeCat === "all") list.sort((a,b) => Number(b.latest_id||0) - Number(a.latest_id||0));
-      else list = list.filter(m => `${m.genre||""} ${m.name||""}`.toLowerCase().includes(activeCat));
+      else if (activeCat !== "serial") {
+        const words = activeCat === "ujas" ? ["ujas","qo‘rq","qo'rq","dahshat"] : [activeCat];
+        list = list.filter(m => words.some(w => `${m.genre||""} ${m.name||""}`.toLowerCase().includes(w)));
+      }
       if (q) list = list.filter(m => `${m.code} ${m.name} ${m.genre||""} ${m.country||""}`.toLowerCase().includes(q));
       return list;
     }
@@ -340,8 +330,13 @@
           <button class="pill" data-share-code="${esc(m.code)}" data-share-name="${esc(m.name)}">↗ Ulashish</button>
         </div>
         ${episodesHtml}
-        <p style="font-size:13px;line-height:1.6;color:#cbd5e1;margin-top:12px">${esc(m.caption || "Ushbu filmni Telegram bot orqali tomosha qilishingiz mumkin.")}</p>`;
+        <p data-desc="${esc(m.code)}" style="color:var(--muted);white-space:pre-line">${esc(m.caption || "Ushbu filmni Telegram bot orqali tomosha qilishingiz mumkin.")}</p>`;
       document.getElementById("modal").classList.add("open");
+      if (m.caption === undefined) fetch(`/api/movies/${encodeURIComponent(m.code)}`).then(r => r.json()).then(d => {
+        m.caption = d.movie?.caption || "";
+        const p = document.querySelector("#sheet p[data-desc]");
+        if (p && p.dataset.desc === String(m.code) && m.caption) p.textContent = m.caption;
+      }).catch(() => {});
     }
 
     document.addEventListener("click", e => {
@@ -350,12 +345,12 @@
       const dotEl = e.target.closest("[data-dot]");
       if (dotEl) { spotIdx = Number(dotEl.dataset.dot); renderSpotlight(); return; }
       const colEl = e.target.closest("[data-col]");
-      if (colEl) { activeCat = colEl.dataset.col; renderCats(); renderAll(); return; }
+      if (colEl) { activeCat = colEl.dataset.col; renderCats(); renderAll(); document.getElementById("catalogTitle").scrollIntoView({behavior:"smooth"}); return; }
       if (e.target.id === "closeSheetBtn") { closeModal(); return; }
       const rangeEl = e.target.closest("[data-range]");
       if (rangeEl) { epRangeStart = Number(rangeEl.dataset.range); openDetail(rangeEl.dataset.code, false); return; }
       const sendEl = e.target.closest("[data-send-code]");
-      if (sendEl) { sendToBot(sendEl.dataset.sendCode, Number(sendEl.dataset.part || 1)); openDetail(sendEl.dataset.sendCode, false); return; }
+      if (sendEl) { sendToBot(sendEl.dataset.sendCode, Number(sendEl.dataset.part || 1)); return; }
       const favEl = e.target.closest("[data-fav-code]");
       if (favEl) {
         const c = String(favEl.dataset.favCode);
@@ -382,9 +377,9 @@
 
     document.querySelector(".seg").onclick = e => { const b = e.target.closest("[data-media]"); if(!b) return; activeMedia = b.dataset.media; renderSeg(); renderAll(); };
     document.querySelectorAll(".bnav button").forEach(b => b.onclick = () => { activeTab = b.dataset.tab; document.querySelectorAll(".bnav button").forEach(x=>x.classList.toggle("active",x===b)); renderAll(); });
-    document.getElementById("favTabBtn").onclick = () => { activeTab = activeTab==="saved"?"home":"saved"; renderAll(); };
+    document.getElementById("favTabBtn").onclick = () => { document.querySelector(`.bnav [data-tab="${activeTab==="saved"?"home":"saved"}"]`).click(); };
     document.getElementById("randomBtn").onclick = () => { if(!movies.length) return; openDetail(movies[Math.floor(Math.random()*movies.length)].code); };
-    document.querySelector('[data-reset]').onclick = () => { activeCat="all"; activeMedia="all"; activeCountry=""; activeTab="home"; document.getElementById("q").value=""; renderCats(); renderSeg(); renderCountries(); renderAll(); };
+    document.querySelector('[data-reset]').onclick = () => { activeCat="all"; activeMedia="all"; activeCountry=""; activeTab="home"; document.querySelectorAll(".bnav button").forEach(x=>x.classList.toggle("active",x.dataset.tab==="home")); document.getElementById("q").value=""; renderCats(); renderSeg(); renderCountries(); renderAll(); };
     const qEl = document.getElementById("q"), clr = document.getElementById("clearQ");
     qEl.oninput = () => { clr.classList.toggle("show", !!qEl.value); renderAll(); };
     clr.onclick = () => { qEl.value=""; clr.classList.remove("show"); renderAll(); };
@@ -406,9 +401,10 @@
       try {
         const res = await fetch("/api/movies?limit=500");
         const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error("api");
         movies = Array.isArray(data.movies) ? data.movies : [];
         defaultPoster = data.default_poster_url || "";
-        renderSpotlight(); renderCollections(); renderCountries(); renderAll();
+        renderSpotlight(); renderCollections(); renderCountries(); renderAll(); hideSplash();
       } catch {
         document.getElementById("catalogCount").textContent = "Xatolik";
         document.getElementById("grid").innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px">API ulanmadi. <button class="pill gold" onclick="init()">Qayta</button></div>`;

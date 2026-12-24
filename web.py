@@ -1,7 +1,8 @@
-import os, re, json, hmac, hashlib, time, logging, urllib.request
-from urllib.parse import urlsplit, parse_qs, unquote
+import os, re, html, json, hmac, hashlib, time, logging, urllib.request
+from urllib.parse import urlsplit, parse_qs, unquote, quote
 from database import (
     get_catalog_movies_v2, get_movies, get_movie_part, DEFAULT_POSTER_URL,
+    get_channels_by_type, has_join_request,
     get_user_favorites, toggle_user_favorite, get_user_watched, mark_user_watched,
 )
 from config import BOT_TOKEN
@@ -48,6 +49,24 @@ def verify_telegram_init_data(init_data: str):
         return None
 
 
+def is_subscribed(user_id):
+    """Majburiy obunani botdagi kabi tekshiradi (mini app orqali chetlab o'tilmasin)."""
+    for ch in get_channels_by_type("sub") + get_channels_by_type("request"):
+        ref = str(ch["channel_id"]).strip()
+        try:
+            url = f"https://api.telegram.org/bot{BOT_TOKEN}/getChatMember?chat_id={quote(ref)}&user_id={int(user_id)}"
+            with urllib.request.urlopen(url, timeout=10) as r:
+                member = json.load(r)["result"]
+        except Exception:
+            logging.warning("Kanal tekshirilmadi: %s", ref)
+            continue
+        joined = member["status"] in ("member", "administrator", "creator") or bool(
+            member["status"] == "restricted" and member.get("is_member"))
+        if not joined and not (ch["channel_type"] == "request" and has_join_request(user_id, ch["channel_id"])):
+            return False
+    return True
+
+
 def public_poster(code, url):
     if (url or "").startswith("tg:"):
         tail = hashlib.sha256(url.encode()).hexdigest()[:10]
@@ -72,13 +91,13 @@ def send_movie_via_bot_api(chat_id: int, code: str, part_num: int = 1):
     m, total = get_movie_part(code, part_index=idx, count_view=True)
     if not m:
         return False, "Kino topilmadi"
-    caption = f"🎬 <b>{m['name']}</b>\n🔢 Kod: <code>{m['code']}</code>"
+    caption = f"🎬 <b>{html.escape(str(m['name']))}</b>\n🔢 Kod: <code>{html.escape(str(m['code']))}</code>"
     if total > 1:
         caption += f" • 🎞 {idx + 1}/{total}-qism"
     caption += f"\n👁 Ko'rildi: {m['views']} marta"
     extra = (m.get("caption") or "").strip()
     if extra and extra != m["name"]:
-        caption += "\n\n" + extra[:600]
+        caption += "\n\n" + html.escape(extra[:600])
 
     base = f"https://api.telegram.org/bot{BOT_TOKEN}"
     m_type, f_id = m["media_type"], m["file_id"]
@@ -97,6 +116,10 @@ def send_movie_via_bot_api(chat_id: int, code: str, part_num: int = 1):
     else:
         payload[field] = f_id
         payload["caption"] = caption
+
+    nxt = f"part:{m['code']}:{idx + 1}"
+    if idx + 1 < total and len(nxt.encode()) <= 64:
+        payload["reply_markup"] = {"inline_keyboard": [[{"text": f"⏭ Keyingi qism ({idx + 2}-qism)", "callback_data": nxt}]]}
 
     req = urllib.request.Request(
         f"{base}/{endpoint}",
@@ -143,7 +166,7 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
             return 200, {**cors, "Content-Type": "application/json"}, json.dumps(payload, default=str).encode()
 
         if path.startswith("/api/movies/"):
-            code = path[len("/api/movies/"):].strip("/")
+            code = unquote(path[len("/api/movies/"):].strip("/"))
             parts = get_movies(code, count_view=False)
             if not parts:
                 return 404, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"Not found"}'
@@ -194,6 +217,8 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
             part_num = max(1, int(data.get("part") or 1))
             if not code:
                 return 400, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"Code required"}'
+            if not is_subscribed(uid):
+                return 403, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"subscribe"}'
             ok, msg = send_movie_via_bot_api(uid, code, part_num)
             if ok:
                 mark_user_watched(uid, code, part_num)
@@ -201,7 +226,7 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
             return 400, {**cors, "Content-Type": "application/json"}, json.dumps({"ok": False, "error": msg}).encode()
 
         if path.startswith("/poster/"):
-            code = path[len("/poster/"):].strip("/")
+            code = unquote(path[len("/poster/"):].strip("/"))
             parts = get_movies(code, count_view=False)
             url = next((p.get("poster_url") or "" for p in parts if (p.get("poster_url") or "").startswith("tg:")), "")
             if url:
