@@ -235,20 +235,25 @@ body{background:#100b1d;color:var(--ink)}
 .bnav button.active{background:#ffc83d18;color:var(--accent)}
 @media(min-width:760px){.app{max-width:900px}.h-row .card{flex-basis:132px}.collection-row .col-card{flex-basis:190px}}
 
-/* 2-blok: qimirlamasin */
-#rows .h-row.static-row,
+/* 1-blok (#spotlight): rasm kichik to'rtburchak ichida (2-videodagidek) */
+.spotlight{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0;min-height:0;background:none;touch-action:pan-x}
+.slide{display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;aspect-ratio:auto;min-height:178px;border-radius:18px;isolation:isolate;background:#1e1832;border:1px solid #ffffff12;overflow:hidden;position:relative;flex:0 0 100%;scroll-snap-align:center}
+.slide::before{content:"";position:absolute;inset:-20px;z-index:-1;background:var(--bg-img) center/cover;filter:blur(22px) brightness(.32);opacity:.45}
+.slide div{position:static;flex:1;min-width:0;padding:0;background:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.slide h2{font-size:16px;line-height:1.25;margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.slide small{font-size:11px;color:#c9c1d9;margin-bottom:8px}
+.slide .pill{font-size:11px;min-height:32px;padding:6px 12px;border-radius:10px}
+.slide-poster{flex:0 0 92px;width:92px;height:136px;border-radius:12px;overflow:hidden;background:linear-gradient(145deg,#342653,#1d172d);box-shadow:0 8px 20px #0009;display:grid;place-items:center}
+.slide-poster img{position:static;width:100%;height:100%;object-fit:cover;display:block;border-radius:12px}
+
+/* Pastdagi qatorlar: avto-qimirlamasin, faqat qo'lda silliq surilsin */
+#rows .h-row,
 #rows .country-row,
 #rows .collection-row {
-  scroll-behavior: auto;
-  scroll-snap-type: none;
-  animation: none !important;
-}
-
-/* 3-blok: qo'lda urganda silliq surilsin */
-#rows .h-row.smooth-row {
   scroll-behavior: smooth;
-  scroll-snap-type: x mandatory;
+  scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
+  animation: none !important;
 }
 
 </style>
@@ -391,9 +396,12 @@ body{background:#100b1d;color:var(--ink)}
     function renderSpotlight(){
       const top = [...movies].sort((a,b) => (b.week||0) - (a.week||0) || (b.views||0) - (a.views||0)).slice(0, 5);
       const box = document.getElementById("spotlight"), dots = document.getElementById("dots");
-      box.innerHTML = top.map((m,i) => `<article class="slide" data-open="${esc(m.code)}" style="${m.poster_url?`--bg-img:url('${esc(m.poster_url)}')`:""}"><div>
-        <span class="spot-tag">🏆 ${i ? "Haftaning TOPi №" + (i+1) : "Haftaning TOPi"}</span><h2>${esc(m.name)}</h2><small>${esc([m.year, m.genre, m.rating && "★ " + m.rating].filter(Boolean).join(" · "))}</small>
-        <button class="pill gold" data-quick="${esc(m.code)}">📥 Botga yuborish</button></div>${m.poster_url?`<img src="${esc(m.poster_url)}" alt="" onerror="this.remove()">`:""}</article>`).join("");
+      box.innerHTML = top.map((m,i) => {
+        const p = m.poster_url || defaultPoster;
+        return `<article class="slide" data-open="${esc(m.code)}" style="${p?`--bg-img:url('${esc(p)}')`:""}"><div>
+          <span class="spot-tag">🏆 ${i ? "Haftaning TOPi №" + (i+1) : "Haftaning TOPi"}</span><h2>${esc(m.name)}</h2><small>${esc([m.year, m.genre, m.rating && "★ " + m.rating].filter(Boolean).join(" · "))}</small>
+          <button class="pill gold" data-quick="${esc(m.code)}">📥 Botga yuborish</button></div><div class="slide-poster">${p?`<img src="${esc(p)}" alt="" onerror="this.remove()">`:`<span>🎬</span>`}</div></article>`;
+      }).join("");
       const mark = n => dots.innerHTML = top.map((_,i) => `<span class="dot ${i===n?"active":""}"></span>`).join("");
       mark(0);
       const at = () => Math.min(top.length - 1, Math.max(0, Math.round(box.scrollLeft / Math.max(1, box.clientWidth + 10))));
@@ -465,7 +473,8 @@ body{background:#100b1d;color:var(--ink)}
 
     function renderQuick(page, value){
       const items = [["home","🏠","Asosiy"],["popular","🔥","Ommabop"],["new","🆕","Yangi"],["genres","📚","To‘plamlar"],["series","📺","Seriallar"],["countries","🌍","Davlatlar"],
-        ...GENRES.map((g,i) => ["genre",ICONS[i],g]).filter(x => x[2] !== "Serial")];
+        ...GENRES.map((g,i) => ["genre",ICONS[i],g]).filter(x => x[2] !== "Serial"),
+        ["all","📂","Barchasi"]];
       document.getElementById("quick").innerHTML = items.map(([p,icon,label],i) => `<button class="${p===page && (p!=="genre" || label===value)?"on":""}" data-go="${p}" data-value="${p==="genre"?label:""}"><span style="background:${COLORS[i%6]}">${icon}</span>${label}</button>`).join("");
     }
 
@@ -481,12 +490,10 @@ body{background:#100b1d;color:var(--ink)}
       const shelf = (items, empty, cls = "static-row") => items.length ? `<div class="h-row ${cls}">${items.map(card).join("")}</div>` : `<p class="empty-shelf">${empty}</p>`;
       document.querySelectorAll(".hseg button").forEach(b => b.classList.toggle("active", b.dataset.home === homeMedia));
       document.getElementById("rows").innerHTML =
-        (countries.length ? head("🌍 Davlatlar","countries") + `<div class="country-row">${countries.map(c => `<button class="land" data-go="country" data-value="${esc(c)}"><span>${flag(c)}</span><b>${esc(c)}</b><small>${inLand(c)} ta kino</small></button>`).join("")}</div>` : "") +
         (cols.length ? head("📚 Kolleksiyalar","genres") + `<div class="h-row collection-row">${cols.slice(0,16).map(([g,l]) => `<button class="col-card" data-go="genre" data-value="${esc(g)}"><div class="col-thumbs">${[0,1,2,3].map(i => l[i]?.poster_url ? `<img src="${esc(l[i].poster_url)}" loading="lazy" onerror="this.remove()">` : `<i>${ICONS[GENRES.indexOf(g)]||"🎬"}</i>`).join("")}</div><strong>${esc(g)}</strong><small>${l.length} ta kino</small></button>`).join("")}</div>` : "") +
-        head("🎬 Tavsiya etiladi","all") + shelf(latest,"Hozircha kinolar yo‘q.","static-row") +
         head("🔥 Haftaning TOPi","popular") + shelf(top,"TOP ro‘yxatida hozircha kino yo‘q.","smooth-row") +
-        cols.slice(0,8).map(([g,l]) => head(`${ICONS[GENRES.indexOf(g)]||"🎬"} ${esc(g)}`,"genre",g) + shelf([...l].sort((a,b) => Number(b.latest_id||0)-Number(a.latest_id||0)).slice(0,12),"Bu janrda kino yo‘q.","static-row")).join("") +
-        head("🎞 Barcha kinolar","all") + `<div class="grid">${sorted("latest_id").slice(0,24).map(card).join("")}</div>`;
+        (countries.length ? head("🌍 Davlatlar","countries") + `<div class="country-row">${countries.map(c => `<button class="land" data-go="country" data-value="${esc(c)}"><span>${flag(c)}</span><b>${esc(c)}</b><small>${inLand(c)} ta kino</small></button>`).join("")}</div>` : "") +
+        head("🆕 Eng oxirgi chiqqanlar","new") + `<div class="grid">${sorted("latest_id").slice(0,24).map(card).join("")}</div>`;
     }
 
     function getFiltered(){
