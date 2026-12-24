@@ -12,6 +12,8 @@ def movie_caption(m, idx, total, bot_username=""):
         f"🔢 Kod: <code>{esc(m['code'])}</code>" + (f" • 🎞 {idx + 1}/{total}-qism" if total > 1 else ""),
         f"👁 Ko'rildi: {m['views']} marta" + (f" • @{bot_username}" if bot_username else ""),
     ]
+    if m.get("lang"):
+        lines.append(f"🗣 Til: {esc(m['lang'])}")
     extra = (m.get("caption") or "").strip()
     if extra and extra != m["name"]:
         lines.append("\n" + esc(extra[:700]))

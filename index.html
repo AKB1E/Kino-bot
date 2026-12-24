@@ -143,6 +143,22 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
 .brand{font-size:19px}.brand b{font-size:25px}.top{gap:6px}.round{width:36px;height:36px;flex:none}
 .pay{margin:12px 0;padding:18px;border-radius:16px;background:linear-gradient(135deg,#1d3a8f,#0d1440)}.pay strong{display:block;margin:22px 0 8px;font-size:21px;letter-spacing:2px}.pay small{color:#c8d0ff}
 .set-row .pill{min-height:34px;font-size:12px}
+#backBtn{margin-bottom:12px;border:1px solid var(--line)}
+/* telefonning o'z ✕ belgisi o'chiriladi, bizniki qoladi */
+.search-box input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+body:has(#q:focus) .bnav{display:none}
+.banner{position:relative;flex-direction:column;align-items:flex-start;gap:4px;padding:22px 18px;border-radius:18px}
+.banner b{font-size:46px;line-height:1.1}.banner h2{font-size:34px;line-height:1.05}.banner p{margin:0;font-size:12px;color:#ffffffcc}
+.banner button{position:absolute;top:14px;right:14px;padding:9px 14px;border-radius:10px;background:#0005;font-weight:700;font-size:13px}
+/* bosh banner: chapda matn, o'ngda poster */
+.slide{flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:12px;padding:16px;min-height:200px;border-radius:22px;text-align:left}
+.slide::after{background:linear-gradient(90deg,#000c,#0005)}
+.slide-poster{flex:none;width:min(29vw,128px)}
+.slide-poster.wide{width:min(34vw,160px);aspect-ratio:1}
+.slide-info{flex:1;min-width:0;width:auto;align-items:flex-start;gap:8px}
+.spot-tag{font-size:12px}
+.slide h2{font-size:clamp(18px,5.4vw,24px);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.slide .pill.gold{margin-top:8px;background:var(--gold);color:#1b1305;border-radius:12px}
 </style>
 </head>
 <body>
@@ -150,7 +166,6 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
     <div class="logo-big"><i>T</i><i>K</i></div>
     <h1>TARJIMA KINOLAR</h1>
     <p id="hello">Bugun nima tomosha qilamiz?</p>
-    <button id="skipSplash" class="skip-btn" type="button">▶ Kirish</button>
   </div>
   <div class="app">
     <div id="garland" class="garland"></div>
@@ -174,6 +189,7 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
       <div id="spotlight" class="spotlight"></div><div id="dots" class="dots"></div>
       <div id="rows"></div>
     </div>
+    <button id="backBtn" class="pill" type="button" hidden>‹ Orqaga</button>
     <div id="list" hidden>
       <div id="banner"></div>
       <div class="sec-head"><h3 id="catalogTitle"></h3><span id="catalogCount">Yuklanmoqda...</span></div>
@@ -197,7 +213,7 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
   <script>
     const BOT_USERNAME = "tarjimakinolar15_bot";
     const tg = window.Telegram?.WebApp;
-    if (tg) { tg.ready(); tg.expand(); tg.BackButton?.onClick(() => closeModal()); }
+    if (tg) { tg.ready(); tg.expand(); tg.BackButton?.onClick(() => goBack()); }
     const initData = tg?.initData || "";
 
     const CATS = [
@@ -276,8 +292,8 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
         const p = m.poster_url || defaultPoster;
         return `<article class="slide" data-open="${esc(m.code)}" style="${p?`--bg-img:url('${esc(p)}')`:""}">
           <div class="slide-poster">${p?`<img src="${esc(p)}" alt="" onerror="this.remove()">`:`<span>🎬</span>`}</div>
-          <div class="slide-info"><span class="spot-tag">🏆 HAFTANING TOPI №${i+1}</span><h2>${esc(m.name)}</h2><small>${esc([m.year, m.genre, m.rating && "★ " + m.rating].filter(Boolean).join(" · "))}</small>
-          <button class="pill gold" data-quick="${esc(m.code)}">▶ Tomosha qilish</button></div></article>`;
+          <div class="slide-info"><span class="spot-tag">🏆 ${i ? "Hafta topi №" + (i+1) : "Hafta kinosi"}</span><h2>${esc(m.name)}</h2><small>${esc([m.year, m.genre, m.rating && "★ " + m.rating].filter(Boolean).join(" · "))}</small>
+          <button class="pill gold" data-quick="${esc(m.code)}">${isSeries(m) ? "📺 Qismlarni tanlash" : "📥 Botga yuborish"}</button></div></article>`;
       }).join("");
       const mark = n => dots.innerHTML = top.map((_,i) => `<span class="dot ${i===n?"active":""}"></span>`).join("");
       mark(0);
@@ -313,20 +329,42 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
 
     function show(id){
       for (const x of ["home","list","browse"]) document.getElementById(x).hidden = x !== id;
+      document.getElementById("backBtn").hidden = id === "home" || (id === "list" && !!document.getElementById("banner").innerHTML);
+      syncBack();
       scrollTo(0, 0);
     }
 
-    function go(page, value = ""){
+    let current = ["home", ""], navStack = [];
+    const modalOpen = () => document.getElementById("modal").classList.contains("open");
+    function syncBack(){
+      const need = modalOpen() || document.getElementById("home").hidden;
+      tg?.BackButton?.[need ? "show" : "hide"]();
+    }
+    function goBack(){
+      if (modalOpen()) return closeModal();
+      // qidiruv natijasidan shu sahifaning o'ziga qaytadi
+      const prev = document.getElementById("q").value ? current : navStack.pop() || ["home", ""];
+      go(prev[0], prev[1], true);
+    }
+
+    function go(page, value = "", back = false){
+      if (page === "home") navStack = [];
+      else if (!back && (page !== current[0] || value !== current[1])) navStack.push(current);
+      current = [page, value];
       const scroll = document.getElementById("quick").scrollLeft;
       renderQuick(page, value);
       document.getElementById("quick").scrollLeft = scroll;
       const info = {popular:["Ommabop","🔥","#c2410c"], new:["Yangi qo‘shilganlar","🆕","#0e7490"], series:["Seriallar","📺","#6d3fc4"], movies:["Kinolar","🎬","#197a62"]}[page];
       const banner = document.getElementById("banner");
       let info0;
-      if (page === "genre") { const i = GENRES.indexOf(value); info0 = [value, ICONS[i], COLORS[i%6]]; }
+      const extraInfo = {all:["Barchasi","📂","#475569"], saved:["Saqlanganlar","❤️","#be185d"]}[page];
+      if (page === "genre") info0 = [value, ICONS[GENRES.indexOf(value)], COLORS[GENRES.indexOf(value)%6]];
       else if (page === "country") info0 = [value, flag(value), "#2563a8"];
-      else info0 = info;
-      banner.innerHTML = info0 ? `<div class="banner" style="background:linear-gradient(120deg,${info0[2]},#17171d)"><h2>${esc(info0[0])}</h2><b>${info0[1]}</b></div>` : "";
+      else info0 = info || extraInfo;
+      const prevPage = (navStack[navStack.length-1] || ["home"])[0];
+      const backName = {home:"Asosiy", genres:"Janrlar", countries:"Davlatlar"}[prevPage] || "Orqaga";
+      const subtitle = {popular:"Eng ko‘p ko‘rilgan kinolar", new:"Eng so‘nggi qo‘shilgan kinolar", saved:"Siz saqlagan kinolar"}[page] || "Yangi kinolar qo‘shilib boradi";
+      banner.innerHTML = info0 ? `<div class="banner" style="background:linear-gradient(135deg,${info0[2]},${info0[2]}66)"><button type="button" data-back>‹ ${backName}</button><b>${info0[1]}</b><h2>${esc(info0[0])}</h2><p>${subtitle}</p></div>` : "";
       document.getElementById("q").value = ""; document.getElementById("clearQ").classList.remove("show");
       year = ""; period = "week"; sortBy = ""; limit = 30;
       activeTab = page === "home" || page === "saved" ? page : "all";
@@ -421,7 +459,7 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
       document.getElementById("grid").innerHTML = list.slice(0, limit).map(card).join("") || `<p style="grid-column:1/-1;text-align:center;color:var(--muted)">Bu bo‘limda hozircha kino yo‘q.</p>`;
     }
 
-    function closeModal(){ document.getElementById("modal").classList.remove("open"); tg?.BackButton?.hide(); }
+    function closeModal(){ document.getElementById("modal").classList.remove("open"); syncBack(); }
 
     function openDetail(code, resetRange = true){
       const m = movies.find(x => String(x.code) === String(code));
@@ -468,7 +506,7 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
           </div>
         </div>
         <div class="actions">
-          <button class="pill gold" data-send-code="${esc(m.code)}" data-part="1">▶ Tomosha qilish</button>
+          ${parts > 1 ? "" : `<button class="pill gold" data-send-code="${esc(m.code)}" data-part="1">▶ Tomosha qilish</button>`}
           <button class="pill" data-fav-code="${esc(m.code)}">${isSaved?"♥ Saqlangan":"♡ Saqlash"}</button>
           <button class="pill" data-share-code="${esc(m.code)}" data-share-name="${esc(m.name)}">↗ Ulashish</button>
         </div>
@@ -495,10 +533,16 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
     }
 
     document.addEventListener("click", e => {
+      if (e.target.closest("[data-back]")) { goBack(); return; }
       const homeEl = e.target.closest("[data-home]");
       if (homeEl) { homeMedia = homeEl.dataset.home; renderHome(); return; }
       const quickEl = e.target.closest("[data-quick]");
-      if (quickEl) { sendToBot(quickEl.dataset.quick); return; }
+      if (quickEl) {
+        // serial bo'lsa avval qismlar ko'rsatiladi, kino bo'lsa darhol botga
+        const m = movies.find(x => String(x.code) === quickEl.dataset.quick);
+        if (m && isSeries(m)) openDetail(m.code); else sendToBot(quickEl.dataset.quick);
+        return;
+      }
       const openEl = e.target.closest("[data-open]");
       if (openEl) { openDetail(openEl.dataset.open); return; }
       const dotEl = e.target.closest("[data-dot]");
@@ -548,8 +592,8 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
       else { store("music", "off"); audio.pause(); }
     };
     // Telefon ruxsat bersa musiqa darhol boshlanadi; bo'lmasa "Kirish" yoki birinchi bosishda
-    startMusic().then(() => setTimeout(hideSplash, 2800)).catch(() => {});
-    document.getElementById("skipSplash").onclick = () => { startMusic().catch(() => {}); hideSplash(); };
+    startMusic().catch(() => {});
+    setTimeout(hideSplash, 2200); // animatsiya tugagach o‘zi ochiladi
     document.addEventListener("click", e => { if (audio.paused && !e.target.closest("#musicToggleBtn")) startMusic().catch(() => {}); }, { once: true });
     document.addEventListener("visibilitychange", () => { if (document.hidden) audio.pause(); else startMusic().catch(() => {}); });
 
@@ -566,7 +610,7 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
     document.querySelectorAll(".bnav [data-tab]").forEach(b => b.onclick = () => go(b.dataset.tab));
     document.getElementById("randomBtn").onclick = () => { if(!movies.length) return; openDetail(movies[Math.floor(Math.random()*movies.length)].code); };
     const qEl = document.getElementById("q"), clr = document.getElementById("clearQ");
-    qEl.oninput = () => { clr.classList.toggle("show", !!qEl.value); if (document.getElementById("list").hidden) { document.getElementById("banner").innerHTML = ""; activeTab = "all"; activeCat = activeCountry = ""; activeMedia = "all"; } renderAll(); show("list"); };
+    qEl.oninput = () => { clr.classList.toggle("show", !!qEl.value); const banner = document.getElementById("banner"); if (document.getElementById("list").hidden || banner.innerHTML) { banner.innerHTML = ""; activeTab = "all"; activeCat = activeCountry = ""; activeMedia = "all"; } renderAll(); show("list"); };
     clr.onclick = () => { qEl.value=""; clr.classList.remove("show"); renderAll(); };
 
     if (new Date().getMonth() === 11 || new Date().getMonth() === 0) {
@@ -659,6 +703,7 @@ body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not
       else window.open(url, "_blank");
     }
 
+    document.getElementById("backBtn").onclick = goBack;
     document.getElementById("settingsBtn").onclick = openSettings;
     document.getElementById("donateBtn").onclick = () => openSheet(sheetHead("♥ Botni qo‘llab-quvvatlang") +
       `<div class="pay"><small>DONAT</small><strong>${esc(donate.card)}</strong><small>${esc(donate.name)}</small></div>

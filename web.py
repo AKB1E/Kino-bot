@@ -99,7 +99,7 @@ def is_subscribed(user_id):
 
 def enrich(m, stats):
     text = m.pop("caption", "") or ""
-    for key, word in (("genre", "Janr"), ("country", "Davlat"), ("year", "Yil")):
+    for key, word in (("genre", "Janr"), ("country", "Davlat"), ("year", "Yil"), ("lang", r"\bTil")):
         found = re.search(word + r"[^:\n]{0,6}:\s*([^\n]+)", text, re.I)
         if not m.get(key) and found:
             value = found[1].strip(" ,.#")
@@ -233,6 +233,7 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
                     "genre": head.get("genre") or "",
                     "country": head.get("country") or "",
                     "year": head.get("year"),
+                    "lang": head.get("lang") or "",
                     "caption": head.get("caption") or "",
                     "views": sum(int(p.get("views") or 0) for p in parts),
                     "parts_count": len(parts),
@@ -295,6 +296,8 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
             with open(os.path.join(ROOT, name), "rb") as f:
                 data = f.read()
             headers = {"Content-Type": ctype}
+            if name.endswith(".html"):
+                headers["Cache-Control"] = "no-cache"  # yangilanish telefonda darhol ko'rinsin
             if name.endswith(".mp3"):
                 headers["Accept-Ranges"] = "bytes"
                 m = re.fullmatch(r"bytes=(\d+)-(\d*)", range_header or "")

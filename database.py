@@ -57,6 +57,7 @@ def init_database():
             cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS caption TEXT DEFAULT '';")
             cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS views INTEGER DEFAULT 0;")
             cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;")
+            cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT '';")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_movies_code ON movies (code);")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_movies_views ON movies (views DESC);")
 
@@ -158,7 +159,7 @@ def get_movies(code, count_view=True):
                 )
             cur.execute("""
                 SELECT id, code, name, media_type, file_id, caption, poster_url,
-                       genre, country, year, views, part_order
+                       genre, country, year, views, part_order, lang
                 FROM movies
                 WHERE code = %s
                 ORDER BY part_order ASC, id ASC;
@@ -166,7 +167,11 @@ def get_movies(code, count_view=True):
             rows = cur.fetchall()
         if count_view:
             conn.commit()
-        return [dict(r) for r in rows]
+        out = [dict(r) for r in rows]
+        lang = next((r["lang"] for r in out if r.get("lang")), "")
+        for r in out:
+            r["lang"] = lang  # keyin qo'shilgan qismlarda ham til ko'rinsin
+        return out
     finally:
         conn.close()
 
@@ -321,6 +326,18 @@ def update_movie_info(code, genre, country, year):
         conn.close()
 
 
+def set_movie_lang(code, lang):
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE movies SET lang = %s WHERE code = %s;", (str(lang).strip()[:40], str(code).strip()))
+            updated = cur.rowcount > 0
+        conn.commit()
+        return updated
+    finally:
+        conn.close()
+
+
 def delete_movie_from_db(code):
     conn = get_connection()
     try:
@@ -350,6 +367,7 @@ def get_catalog_movies_v2(q="", genre="", country="", section="all", limit=150):
                     MAX(NULLIF(genre, '')) AS genre,
                     MAX(NULLIF(country, '')) AS country,
                     MAX(year) AS year,
+                    MAX(NULLIF(lang, '')) AS lang,
                     MAX(caption) AS caption,
                     COALESCE(SUM(views), 0) AS views,
                     COUNT(*) AS parts_count,

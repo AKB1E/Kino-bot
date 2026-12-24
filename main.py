@@ -37,7 +37,7 @@ from database import (
     get_all_user_ids, get_detailed_stats, get_channels_by_type, add_channel_to_db,
     delete_channel_by_id, add_join_request, has_join_request,
     get_admin_ids, get_admins, add_admin_to_db, remove_admin_from_db,
-    get_user_by_id, get_user_by_username, update_movie_info,
+    get_user_by_id, get_user_by_username, update_movie_info, set_movie_lang,
 )
 
 PORT = int(os.getenv("PORT", "10000"))
@@ -67,7 +67,8 @@ END = ConversationHandler.END
     ADD_CHANNEL_ID,
     BROADCAST_MSG,
     ADD_ADMIN_ID,
-) = range(13)
+    ADD_LANG,
+) = range(14)
 
 BTN_STATS = "📊 Statistika"
 BTN_MOVIES = "🎬 Kino sozlamalari"
@@ -138,7 +139,7 @@ def chat_ref(channel_id):
 
 
 FLOW_KEYS = (
-    "temp_code", "temp_name", "temp_media_list",
+    "temp_code", "temp_name", "temp_lang", "temp_media_list",
     "serial_code", "serial_name", "edit_code", "poster_code", "target_channel_type",
 )
 
@@ -193,6 +194,14 @@ def cancel_keyboard():
 
 def finish_keyboard():
     return ReplyKeyboardMarkup([[BTN_FINISH, BTN_CANCEL]], resize_keyboard=True)
+
+
+LANG_SKIP = "⏭ O'tkazib yuborish"
+
+
+def lang_keyboard():
+    return ReplyKeyboardMarkup(
+        [["O'zbek", "Rus"], ["Ingliz", "Turk"], [LANG_SKIP, BTN_CANCEL]], resize_keyboard=True)
 
 
 def extract_media(msg):
@@ -516,6 +525,9 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
             append_movies_to_db(code, name, [item])
         if genre or country or year:
             update_movie_info(code, genre, country, year)
+        lang = re.search(r"^\s*tili?\s*:\s*(.+)$", msg.caption or msg.text or "", re.I | re.M)
+        if lang:
+            set_movie_lang(code, lang.group(1))
 
         # Every playable post in the base channel gets the legacy start=<code> button.
         # This works for both a one-part movie and a serial (which opens its episode list).
@@ -800,6 +812,17 @@ async def receive_add_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def receive_add_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
     name = update.message.text.strip()[:200]
     context.user_data["temp_name"] = name
+    await update.message.reply_text(
+        "🗣 <b>Kino tilini tanlang</b> (yoki o'zingiz yozing):",
+        parse_mode="HTML", reply_markup=lang_keyboard(),
+    )
+    return ADD_LANG
+
+
+async def receive_add_lang(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    lang = update.message.text.strip()[:40]
+    context.user_data["temp_lang"] = "" if lang == LANG_SKIP else lang
+    name = context.user_data.get("temp_name", "")
     context.user_data["temp_media_list"] = []
     await update.message.reply_text(
         f"🎬 <b>{esc(name)}</b>\n\n"
@@ -840,7 +863,10 @@ async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=finish_keyboard())
         return ADD_MEDIA
 
+    lang = context.user_data.get("temp_lang", "")
     save_movies_to_db(code, name, media_list)
+    if lang:
+        set_movie_lang(code, lang)
     reset_flow(context)
     await update.message.reply_text(
         f"✅ <code>{esc(code)}</code> kodli kino/serial saqlandi! ({parts_count} ta qism)",
@@ -1343,9 +1369,11 @@ async def top_movie_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 async def info_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     fields = [x.strip() for x in update.message.text.partition(" ")[2].split("|")]
-    if len(fields) != 4 or not update_movie_info(*fields):
-        await update.message.reply_text("Format: /info 12 | jangari | AQSh | 2024")
+    if len(fields) not in (4, 5) or not update_movie_info(*fields[:4]):
+        await update.message.reply_text("Format: /info 12 | jangari | AQSh | 2024 | O'zbek")
         return
+    if len(fields) == 5 and fields[4]:
+        set_movie_lang(fields[0], fields[4])
     await update.message.reply_text("✅ Ma'lumot saqlandi.")
 
 
@@ -1616,6 +1644,7 @@ def build_application():
         states={
             ADD_CODE: [MessageHandler(TEXT_INPUT, receive_add_code)],
             ADD_NAME: [MessageHandler(TEXT_INPUT, receive_add_name)],
+            ADD_LANG: [MessageHandler(TEXT_INPUT, receive_add_lang)],
             ADD_MEDIA: [
                 CommandHandler("tugatish", finish_add_movie),
                 MessageHandler(filters.Regex(rx([BTN_FINISH])), finish_add_movie),
