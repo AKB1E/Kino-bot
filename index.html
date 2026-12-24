@@ -67,50 +67,96 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
 .tile:nth-child(6n+1){background:#b83280}.tile:nth-child(6n+2){background:#2563a8}.tile:nth-child(6n+3){background:#6d3fc4}.tile:nth-child(6n+4){background:#a86a12}.tile:nth-child(6n+5){background:#197a62}.tile:nth-child(6n){background:#b03a3a}.tile small{color:#ffffffc0}
 .snow{position:fixed;top:-20px;z-index:90;pointer-events:none;color:#fff8;animation:fall linear infinite}@keyframes fall{to{transform:translateY(105vh) rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.snow{display:none}}
+.head{display:flex;align-items:center;gap:8px;margin-bottom:6px}.head strong{margin-right:auto;font:700 18px var(--head)}.head span{color:var(--accent);margin-left:5px}
+.round{width:42px;height:42px;border-radius:50%;background:var(--card);display:grid;place-items:center}.round[aria-pressed="true"]{background:var(--accent);color:#1b1305}
+.round svg{width:20px;height:20px}
+.quick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px}.quick button{flex:1 0 auto;padding:9px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:13px}
+.spotlight{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0;min-height:0;background:none;touch-action:auto}
+.slide{position:relative;flex:0 0 100%;scroll-snap-align:center;aspect-ratio:4/5;max-height:420px;border-radius:20px;overflow:hidden;background:linear-gradient(150deg,#4a3380,#1d172c);cursor:pointer}
+.slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.slide div{position:absolute;inset:auto 0 0;padding:70px 16px 16px;background:linear-gradient(transparent,#0d0a15f2 65%)}
+.slide h2{margin:4px 0;font:700 22px/1.25 var(--head)}.slide small{display:block;color:#d8d1e6;margin-bottom:12px}
+.bnav{gap:0;justify-content:space-around}.bnav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;font-size:11px}.bnav button.active{background:none}.bnav svg{width:22px;height:22px}#vipBtn{color:var(--accent)}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.55}
+.splash{background:radial-gradient(circle at 50% 30%,#2b1d55,#0b0814 75%)}
+.splash h1{margin:0;font:700 26px var(--head)}.splash p{margin:0;color:var(--muted);text-align:center;padding:0 20px}
+.xtree{position:relative;width:230px;height:210px}.xtree b{position:absolute;left:97px;top:0;font-size:38px;color:var(--accent);text-shadow:0 0 20px var(--accent)}
+.xtree i{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 12px 2px var(--c);animation:blink 1.4s ease-in-out infinite alternate}@keyframes blink{to{opacity:.3}}
+.bar{width:150px;height:4px;border-radius:4px;background:#ffffff1f;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);animation:load 1.6s ease forwards}@keyframes load{from{width:0}to{width:100%}}
+.quick button{flex:0 0 68px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;background:none;font-size:11px;white-space:nowrap}
+.quick span{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:26px;border:2px solid transparent}.quick .on span{border-color:var(--accent)}
+.banner{display:flex;justify-content:space-between;align-items:center;padding:18px;border-radius:20px;margin-bottom:14px}.banner h2{margin:0;font:700 19px var(--head)}.banner b{font-size:44px}
+.tile{position:relative;overflow:hidden;min-height:84px}.tile em{position:absolute;right:4px;bottom:-4px;font-size:40px;font-style:normal;transform:rotate(-10deg)}
+.pick{display:flex;align-items:center;gap:14px;width:100%;margin-top:18px;padding:18px;border-radius:20px;text-align:left;background:linear-gradient(120deg,#c2410c,#86198f)}.pick b{font:700 16px var(--head)}.pick small{display:block;margin-top:4px}.pick em{font-size:44px;font-style:normal}
+.moods{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.q,.star{position:absolute;top:6px;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700}.q{left:6px;background:#e11d48}.star{right:6px;background:#000c;color:var(--accent)}
+#moreBtn{width:100%;margin-top:18px}
+.detail-top{position:relative;isolation:isolate}.detail-top::before{content:"";position:absolute;inset:-12px;z-index:-1;background:var(--bg-img) center/cover;filter:blur(24px);opacity:.3}
+.info{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0;font-size:13px}.info dt{color:var(--muted)}.info dd{margin:0}
+body{background:#0c1024}
+.top{display:flex;gap:8px;align-items:center}.top .gold{padding:11px 14px;border-radius:14px;background:var(--accent);color:#1b1305;font-weight:700}
+.top .round{margin-left:auto;border-radius:14px}.heart{width:44px;height:42px;border-radius:14px;background:#f0306a;font-size:20px}
+.sub{color:var(--muted);font-size:12px;margin:6px 0}
+#randomBtn{position:absolute;right:8px;width:36px;height:36px;border-radius:10px;background:var(--accent)}.clear-x{right:52px}.search-box input{padding-right:84px}.search-box{background:#0c1024}
+.hseg{display:flex;background:#ffffff0f;border-radius:14px;padding:4px;margin-bottom:12px}.hseg button{flex:1;padding:8px;border-radius:11px;font-weight:700;font-size:13px;color:var(--muted)}.hseg .active{background:#fff6dc;color:#14100a}
+.slide{display:flex;align-items:center;gap:12px;padding:16px;aspect-ratio:auto;min-height:210px;isolation:isolate;background:#1a2040}
+.slide::before{content:"";position:absolute;inset:-20px;z-index:-1;background:var(--bg-img) center/cover;filter:blur(18px) brightness(.4)}
+.slide div{position:static;flex:1;min-width:0;padding:0;background:none}.slide img{position:static;width:118px;height:176px;border-radius:12px;flex:none}.slide h2{font-size:19px}
+.col-card{flex:0 0 230px;background:none}.col-thumbs{grid-template-columns:repeat(4,1fr);height:104px;border-radius:16px;overflow:hidden;background:var(--card);margin-bottom:8px}.col-thumbs i{display:grid;place-items:center;font-style:normal;font-size:24px}
+.col-card strong,.col-card small{display:block}.col-card small{color:var(--muted)}
+#rows .h-row .card{flex-basis:132px}
+.land{flex:0 0 96px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border-radius:16px;background:var(--card);font-size:12px;font-weight:600}.land span{font-size:30px}.land small{color:var(--muted)}
 </style>
 </head>
 <body>
   <div id="splash" class="splash">
-    <div class="tree">🎄</div>
-    <div style="font-size:22px;font-weight:900;letter-spacing:.5px">Tarjima Kinolar</div>
-    <div style="font-size:12px;color:var(--muted)"><span id="countdown">Katalog yuklanmoqda...</span></div>
-    <button id="skipSplash" class="skip-btn" type="button">O‘tkazib yuborish ›</button>
+    <div id="xtree" class="xtree"><b>★</b></div>
+    <h1>Tarjima Kinolar</h1>
+    <p id="hello">Bugun nima tomosha qilamiz?</p>
+    <div class="bar"><i></i></div>
+    <button id="skipSplash" class="skip-btn" type="button">O‘tkazib yuborish</button>
   </div>
+  <script>
+    (() => {
+      const t = document.getElementById("xtree"), c = ["#ff5a67","#ffc83d","#4ade80","#60a5fa","#e879f9"];
+      for (let row = 1, n = 0; row <= 9; row++) for (let k = 0; k < row; k++, n++)
+        t.insertAdjacentHTML("beforeend", `<i style="left:${110 + (k - (row-1)/2) * 22}px;top:${30 + row * 18}px;--c:${c[n % 5]};animation-delay:-${(n % 7) / 5}s"></i>`);
+      const hr = new Date().getHours();
+      document.getElementById("hello").textContent = (hr < 5 ? "Xayrli tun" : hr < 11 ? "Xayrli tong" : hr < 18 ? "Xayrli kun" : "Xayrli kech") + "! Bugun nima tomosha qilamiz?";
+    })();
+  </script>
 
   <div class="app">
-    <div class="topbar">
-      <button class="pill gold" data-go="genres">Janrlar</button>
-      <button class="pill" data-go="countries">Davlatlar</button>
-      <button class="pill" data-go="popular">Ommabop</button>
-      <button class="pill" id="vipBtn">💎 VIP</button>
-      <button class="pill" id="randomBtn">Tasodifiy</button>
-      <button class="pill" id="musicToggleBtn">🎵 Musiqa</button>
+    <div class="top">
+      <button class="gold" data-go="genres">☰ Bo‘limlar</button>
+      <button class="gold" data-go="movies">🎬 Kinolar</button>
+      <button class="round" id="musicToggleBtn" aria-label="Musiqa" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></button>
+      <button class="heart" data-go="saved" aria-label="Saqlanganlar">♥</button>
     </div>
+    <div class="sub">Posterini bosing, kino botga keladi</div>
     <audio id="bgMusic" src="./music.mp3" loop preload="none"></audio>
 
     <div class="search-box">
       <span class="search-ico">🔍</span>
       <input id="q" type="search" placeholder="Kino nomi yoki kodi..." autocomplete="off" />
       <button id="clearQ" class="clear-x" type="button">×</button>
+      <button id="randomBtn" type="button" aria-label="Tasodifiy kino">🎲</button>
     </div>
 
+    <nav class="quick" id="quick"></nav>
     <div id="home">
+      <div class="hseg"><button data-home="all" class="active">Hammasi</button><button data-home="movie">🎬 Filmlar</button><button data-home="series">📺 Seriallar</button></div>
       <div id="spotlight" class="spotlight"></div><div id="dots" class="dots"></div>
       <div id="rows"></div>
     </div>
     <div id="list" hidden>
+      <div id="banner"></div>
       <div class="sec-head"><h3 id="catalogTitle"></h3><span id="catalogCount">Yuklanmoqda...</span></div>
       <div class="seg"><button data-media="all">Barchasi</button><button data-media="movie">Kinolar</button><button data-media="series">Seriallar</button></div>
       <div id="catStrip" class="cat-strip"></div><div id="extra" class="cat-strip"></div>
-      <div id="grid" class="grid"></div>
+      <div id="grid" class="grid"></div><button id="moreBtn" class="pill gold" data-load="1" hidden>Yana ko‘rsatish</button>
     </div>
     <div id="browse" hidden></div>
-  </div>
-
-  <div class="bnav">
-    <button class="active" data-tab="home" type="button">⌂ Asosiy</button>
-    <button data-tab="all" type="button">☰ Barchasi</button>
-    <button data-tab="saved" type="button">♡ Saqlangan</button>
   </div>
 
   <div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
@@ -134,7 +180,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
     ];
     const FLAGS = {"aqsh":"🇺🇸","uzbekiston":"🇺🇿","o‘zbekiston":"🇺🇿","turkiya":"🇹🇷","hindiston":"🇮🇳","janubiy koreya":"🇰🇷","rossiya":"🇷🇺","buyuk britaniya":"🇬🇧","fransiya":"🇫🇷","yaponiya":"🇯🇵"};
 
-    let movies = [], defaultPoster = "", activeCat = "all", activeMedia = "all", activeCountry = "", activeTab = "home", spotIdx = 0, spotTimer = null, epRangeStart = 0, sending = false, spotCount = 0, year = "", period = "week";
+    let movies = [], defaultPoster = "", activeCat = "all", activeMedia = "all", activeCountry = "", activeTab = "home", spotIdx = 0, spotTimer = null, epRangeStart = 0, sending = false, spotCount = 0, sortBy = "", limit = 30, year = "", period = "week";
     let saved = JSON.parse(localStorage.getItem("saved_codes") || "[]");
     let watched = JSON.parse(localStorage.getItem("watched_eps") || "{}");
 
@@ -143,7 +189,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
 
     function hideSplash(){ document.getElementById("splash").classList.add("hide"); }
     document.getElementById("skipSplash").onclick = hideSplash;
-    setTimeout(hideSplash, 1800);
+    setTimeout(hideSplash, 4000);
 
     async function syncServer(payload){
       if (!initData) return;
@@ -194,38 +240,34 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
 
     function renderSpotlight(){
       const top = [...movies].sort((a,b) => (b.week||0) - (a.week||0) || (b.views||0) - (a.views||0)).slice(0, 5);
-      spotCount = top.length;
       const box = document.getElementById("spotlight"), dots = document.getElementById("dots");
-      if (!top.length) return;
-      spotIdx %= top.length;
-      const m = top[spotIdx];
-      const poster = m.poster_url || defaultPoster || "";
-      box.style.backgroundImage = poster ? `linear-gradient(90deg,#090d18f0 0%,#121a2fd4 58%,#090d1888 100%),url("${poster.replace(/"/g,"")}")` : "";
-      box.style.backgroundSize = "cover"; box.style.backgroundPosition = "center";
-      box.innerHTML = `
-        <div>
-          <span class="spot-tag">🏆 Hafta TOP #${spotIdx + 1}</span>
-          <h2>${esc(m.name)}</h2>
-          <div class="spot-meta">${esc(m.year || "")} ${m.year?"•":""} ${esc(m.genre || "Kino")} • 👁 ${m.views || 0}</div>
-          <button class="pill gold" data-open="${esc(m.code)}">📥 Botga yuborish</button>
-        </div>
-        ${poster ? `<img class="spot-poster" src="${esc(poster)}" alt="${esc(m.name)}" data-open="${esc(m.code)}" />` : ""}`;
-      dots.innerHTML = top.map((_,i) => `<button class="dot ${i===spotIdx?'active':''}" data-dot="${i}" aria-label="Slide ${i+1}"></button>`).join("");
+      box.innerHTML = top.map((m,i) => `<article class="slide" data-open="${esc(m.code)}" style="${m.poster_url?`--bg-img:url('${esc(m.poster_url)}')`:""}"><div>
+        <span class="spot-tag">🏆 ${i ? "Hafta topi №" + (i+1) : "Hafta kinosi"}</span><h2>${esc(m.name)}</h2><small>${esc([m.year, m.genre, m.rating && "★ " + m.rating].filter(Boolean).join(" · "))}</small>
+        <button class="pill gold" data-quick="${esc(m.code)}">📥 Botga yuborish</button></div>${m.poster_url?`<img src="${esc(m.poster_url)}" alt="" onerror="this.remove()">`:""}</article>`).join("");
+      const mark = n => dots.innerHTML = top.map((_,i) => `<span class="dot ${i===n?"active":""}"></span>`).join("");
+      mark(0);
+      const at = () => Math.round(box.scrollLeft / (box.clientWidth + 10));
+      box.onscroll = () => mark(at());
       clearInterval(spotTimer);
-      spotTimer = setInterval(() => { spotIdx = (spotIdx + 1) % top.length; renderSpotlight(); }, 5000);
+      let touched = 0;
+      box.ontouchstart = () => touched = Date.now();
+      spotTimer = setInterval(() => { if (top.length && Date.now() - touched > 8000) box.scrollTo({left: (at()+1) % top.length * (box.clientWidth+10), behavior:"smooth"}); }, 5000);
     }
 
     const GENRES = "Afsona,Anime,Biografiya,Detektiv,Drama,Fantastika,Fentezi,Film-nuar,Harbiy,Hayotiy,Hind,Hujjatli,Jangari,Klassika,Komediya,Konsert,Kriminal,Melodrama,Multfilm,Musiqiy,Oilaviy,Qo‘rqinchli,Romantika,Sarguzasht,Serial,Sport,Tarixiy,Triller,Turk,Vestern".split(",");
+    const ICONS = "🧙,🌸,📜,🕵️,🎭,🚀,🐉,🕶️,🪖,🌿,🪔,🎥,💥,🎻,😂,🎤,🔫,💞,🧸,🎵,👨‍👩‍👧,👻,❤️,🧭,📺,⚽,🏛️,🔪,🇹🇷,🤠".split(",");
+    const COLORS = ["#b83280","#2563a8","#6d3fc4","#a86a12","#197a62","#b03a3a"];
+    const LANDS = "US AQSH,UZ O‘zbekiston,RU Rossiya,TR Turkiya,IN Hindiston,KR Janubiy Koreya,CN Xitoy,JP Yaponiya,GB Buyuk Britaniya,FR Fransiya,DE Germaniya,IT Italiya,ES Ispaniya,KZ Qozog‘iston,KG Qirg‘iziston,TJ Tojikiston,TM Turkmaniston,AZ Ozarbayjon,IR Eron,CA Kanada,AU Avstraliya,NZ Yangi Zelandiya,BR Braziliya,MX Meksika,AR Argentina,CL Chili,CO Kolumbiya,PE Peru,VE Venesuela,CU Kuba,UA Ukraina,BY Belarus,PL Polsha,CZ Chexiya,SK Slovakiya,HU Vengriya,RO Ruminiya,BG Bolgariya,RS Serbiya,HR Xorvatiya,SI Sloveniya,BA Bosniya,MK Makedoniya,AL Albaniya,GR Gretsiya,AT Avstriya,CH Shveytsariya,BE Belgiya,NL Niderlandiya,LU Lyuksemburg,DK Daniya,NO Norvegiya,SE Shvetsiya,FI Finlandiya,IS Islandiya,IE Irlandiya,PT Portugaliya,EE Estoniya,LV Latviya,LT Litva,MD Moldova,GE Gruziya,AM Armaniston,IL Isroil,SA Saudiya Arabistoni,AE BAA,QA Qatar,KW Quvayt,JO Iordaniya,LB Livan,SY Suriya,IQ Iroq,AF Afg‘oniston,PK Pokiston,BD Bangladesh,NP Nepal,LK Shri-Lanka,TH Tailand,VN Vetnam,ID Indoneziya,MY Malayziya,SG Singapur,PH Filippin,HK Gonkong,TW Tayvan,MN Mo‘g‘uliston,MM Myanma,KH Kambodja,EG Misr,MA Marokash,DZ Jazoir,TN Tunis,LY Liviya,SD Sudan,ET Efiopiya,KE Keniya,NG Nigeriya,GH Gana,ZA JAR,TZ Tanzaniya,SN Senegal,CM Kamerun,AO Angola,UY Urugvay,PY Paragvay,BO Boliviya,EC Ekvador,PA Panama,CR Kosta-Rika,DO Dominikana,JM Yamayka,CY Kipr,MT Malta,ME Chernogoriya,BH Bahrayn,OM Ummon".split(",").map(s => [s.slice(3), String.fromCodePoint(...[...s.slice(0,2)].map(ch => 127397 + ch.charCodeAt()))]);
     const norm = s => String(s || "").toLowerCase().replace(/[‘’ʻʼ`']/g, "");
     const isSeries = m => Number(m.parts_count || 1) > 1;
     const hasGenre = (m, g) => g === "Serial" ? isSeries(m) : norm(m.genre).includes(norm(g).replace("qorqinchli","qorqin").replace(/a$/,""));
     const by = key => [...movies].sort((a,b) => Number(b[key]||0) - Number(a[key]||0));
-    const countriesOf = m => String(m.country||"").split(/[,;|/]/).map(s => s.trim()).filter(Boolean);
+    const countriesOf = m => String(m.country||"").split(/[,;|/]/).map(s => s.replace(/[.#]/g,"").trim()).filter(Boolean).map(s => /^(aqsh|usa|amerika)$/i.test(s) ? "AQSH" : s[0].toUpperCase() + s.slice(1).toLowerCase().replace(/^Aqsh$/,"AQSH"));
 
     function card(m){
       const p = m.poster_url || defaultPoster;
-      return `<div class="card" data-open="${esc(m.code)}"><div class="poster-box" data-name="${esc(m.name)}">${p?`<img src="${esc(p)}" loading="lazy" onerror="this.remove()">`:""}<span class="badge">${m.vip?"💎 VIP":esc(m.code)}</span></div>
-        <div class="card-title">${esc(m.name)}</div><div class="card-sub">${isSeries(m)?`Serial, ${m.parts_count} qism`:"Kino"}</div></div>`;
+      return `<div class="card" data-open="${esc(m.code)}"><div class="poster-box" data-name="${esc(m.name)}">${p?`<img src="${esc(p)}" loading="lazy" onerror="this.remove()">`:""}<span class="badge">${esc(m.code)}</span>${m.quality?`<span class="q">${esc(String(m.quality).split(" ")[0])}</span>`:""}${m.rating?`<span class="star">★ ${m.rating}</span>`:""}</div>
+        <div class="card-title">${esc(m.name)}</div><div class="card-sub">${esc([m.year, isSeries(m) ? m.parts_count + " qism" : String(m.genre||"Kino").split(/[,;|/]/)[0]].filter(Boolean).join(", "))}</div></div>`;
     }
 
     function show(id){
@@ -234,40 +276,62 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
     }
 
     function go(page, value = ""){
+      const scroll = document.getElementById("quick").scrollLeft;
+      renderQuick(page, value);
+      document.getElementById("quick").scrollLeft = scroll;
+      const info = {popular:["Ommabop","🔥","#c2410c"], new:["Yangi qo‘shilganlar","🆕","#0e7490"], series:["Seriallar","📺","#6d3fc4"], movies:["Kinolar","🎬","#197a62"]}[page];
+      const banner = document.getElementById("banner");
+      banner.innerHTML = info ? `<div class="banner" style="background:${info[2]}"><h2>${info[0]}</h2><b>${info[1]}</b></div>` : "";
       document.getElementById("q").value = ""; document.getElementById("clearQ").classList.remove("show");
-      year = ""; period = "week";
+      year = ""; period = "week"; sortBy = ""; limit = 30;
       activeTab = page === "home" || page === "saved" ? page : "all";
-      document.querySelectorAll(".bnav button").forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
+      document.querySelectorAll(".bnav [data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
       if (page === "genres" || page === "countries") return browse(page);
       activeCountry = page === "country" ? value : "";
       activeCat = page === "genre" ? value : page === "popular" ? "popular" : "";
-      activeMedia = page === "series" ? "series" : "all";
+      activeMedia = page === "series" ? "series" : page === "movies" ? "movie" : "all";
       if (page === "home") { renderHome(); show("home"); } else { renderAll(); show("list"); }
     }
 
+    const flag = n => (LANDS.find(l => norm(l[0]) === norm(n)) || [0,"🌍"])[1];
+    const inLand = n => movies.filter(m => countriesOf(m).some(c => norm(c) === norm(n))).length;
+    function landNames(){
+      const all = LANDS.map(l => l[0]);
+      movies.flatMap(countriesOf).forEach(c => { if (!all.some(a => norm(a) === norm(c))) all.push(c); });
+      return all.sort((a,b) => inLand(b) - inLand(a) || a.localeCompare(b));
+    }
+
     function browse(kind){
-      const isG = kind === "genres";
-      const names = isG ? GENRES : [...new Set(movies.flatMap(countriesOf))].sort((a,b) => a.localeCompare(b));
+      const isG = kind === "genres", names = isG ? GENRES : landNames();
       document.getElementById("browse").innerHTML = `<div class="sec-head"><h3>${isG?"Barcha janrlar":"Davlatlar"}</h3><span>${names.length} ta</span></div><div class="tiles">` +
-        names.map(n => `<button class="tile" data-go="${isG?"genre":"country"}" data-value="${esc(n)}">${isG?"":(FLAGS[n.toLowerCase()]||"🌍")+" "}${esc(n)}<small>${movies.filter(m => isG ? hasGenre(m,n) : countriesOf(m).includes(n)).length} ta</small></button>`).join("") + `</div>`;
+        names.map((n,i) => `<button class="tile" style="${isG?"background:"+COLORS[i%6]:""}" data-go="${isG?"genre":"country"}" data-value="${esc(n)}">${isG?"":flag(n)+" "}${esc(n)}<small>${isG ? movies.filter(m => hasGenre(m,n)).length : inLand(n)} ta</small>${isG?`<em>${ICONS[i]}</em>`:""}</button>`).join("") + `</div>`;
       show("browse");
     }
 
+    function renderQuick(page, value){
+      const items = [["home","🏠","Asosiy"],["popular","🔥","Ommabop"],["new","🆕","Yangi"],["genres","📚","To‘plamlar"],["series","📺","Seriallar"],["countries","🌍","Davlatlar"],
+        ...GENRES.map((g,i) => ["genre",ICONS[i],g]).filter(x => x[2] !== "Serial")];
+      document.getElementById("quick").innerHTML = items.map(([p,icon,label],i) => `<button class="${p===page && (p!=="genre" || label===value)?"on":""}" data-go="${p}" data-value="${p==="genre"?label:""}"><span style="background:${COLORS[i%6]}">${icon}</span>${label}</button>`).join("");
+    }
+
+    let homeMedia = "all";
     function renderHome(){
-      const row = (title, page, items, ranked) => items.length ? `<div class="sec-head"><h3>${title}</h3><button class="more" data-go="${page}">Hammasi ›</button></div>
-        <div class="h-row">${items.slice(0, ranked?10:15).map((m,i) => ranked ? card(m).replace('class="card"','class="card rank"').replace('<div class="poster-box"',`<b>${i+1}</b><div class="poster-box"`) : card(m)).join("")}</div>` : "";
-      const lands = [...new Set(movies.flatMap(countriesOf))];
-      const extraRows = (lands.length ? `<div class="sec-head"><h3>Davlatlar</h3><button class="more" data-go="countries">Hammasi ›</button></div><div class="h-row">${lands.map(c => `<button class="country-chip" data-go="country" data-value="${esc(c)}">${FLAGS[c.toLowerCase()]||"🌍"} ${esc(c)}</button>`).join("")}</div>` : "") +
-        `<div class="sec-head"><h3>Kolleksiyalar</h3><button class="more" data-go="genres">Hammasi ›</button></div><div class="h-row">${GENRES.map(g => [g, movies.filter(m => hasGenre(m,g))]).filter(x => x[1].length).map(([g,l]) => `<div class="col-card" data-go="genre" data-value="${g}"><div class="col-thumbs">${l.filter(m => m.poster_url).slice(0,2).map(m => `<img src="${esc(m.poster_url)}" loading="lazy">`).join("")}</div><div class="col-info"><strong>${g}</strong><small>${l.length} ta</small></div></div>`).join("")}</div>`;
-      document.getElementById("rows").innerHTML = extraRows + row("Yangi qo‘shilganlar","new",by("latest_id")) + row("Eng ko‘p ko‘rilgan","popular",by("views"),true) +
-        row("Seriallar","series",by("latest_id").filter(isSeries)) +
-        GENRES.filter(g => g !== "Serial").map(g => [g, by("latest_id").filter(m => hasGenre(m,g))]).filter(x => x[1].length >= 3).slice(0,5)
-          .map(([g,l]) => `<div class="sec-head"><h3>${g}</h3><button class="more" data-go="genre" data-value="${g}">Hammasi ›</button></div><div class="h-row">${l.slice(0,15).map(card).join("")}</div>`).join("");
+      const list = movies.filter(m => homeMedia === "all" || isSeries(m) === (homeMedia === "series"));
+      const sorted = key => [...list].sort((a,b) => (b[key]||0) - (a[key]||0) || (b.views||0) - (a.views||0));
+      const head = (title, page) => `<div class="sec-head"><h3>${title}</h3><button class="more" data-go="${page}">Hammasi ›</button></div>`;
+      const cols = GENRES.filter(g => g !== "Serial").map(g => [g, list.filter(m => hasGenre(m,g))]).filter(x => x[1].length).sort((a,b) => b[1].length - a[1].length);
+      document.querySelectorAll(".hseg button").forEach(b => b.classList.toggle("active", b.dataset.home === homeMedia));
+      document.getElementById("rows").innerHTML =
+        (cols.length ? head("📚 Kolleksiyalar","genres") + `<div class="h-row">${cols.map(([g,l]) => `<div class="col-card" data-go="genre" data-value="${g}"><div class="col-thumbs">${[0,1,2,3].map(i => l[i]?.poster_url ? `<img src="${esc(l[i].poster_url)}" loading="lazy" onerror="this.remove()">` : `<i>${ICONS[GENRES.indexOf(g)]}</i>`).join("")}</div><strong>${g}</strong><small>${l.length} ta kino</small></div>`).join("")}</div>` : "") +
+        head("🔥 Haftaning TOPi","popular") + `<div class="h-row">${sorted("week").slice(0,12).map(card).join("")}</div>` +
+        head("🌍 Davlatlar","countries") + `<div class="h-row">${landNames().slice(0,20).map(c => `<button class="land" data-go="country" data-value="${esc(c)}"><span>${flag(c)}</span>${esc(c)}<small>${inLand(c)} ta</small></button>`).join("")}</div>` +
+        head("🆕 Eng oxirgi chiqqanlar","new") + `<div class="grid">${sorted("latest_id").slice(0,30).map(card).join("")}</div>`;
     }
 
     function getFiltered(){
       const q = norm(document.getElementById("q").value.trim());
       let list = activeCat === "popular" ? by(period) : by("latest_id");
+      if (sortBy) list = [...list].sort((a,b) => (b[sortBy]||0) - (a[sortBy]||0));
       if (year) list = list.filter(m => String(m.year) === year);
       if (activeTab === "saved") list = list.filter(m => saved.includes(String(m.code)));
       if (activeMedia !== "all") list = list.filter(m => isSeries(m) === (activeMedia === "series"));
@@ -285,8 +349,10 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
       document.getElementById("catStrip").innerHTML = ["", ...GENRES.filter(g => movies.some(m => hasGenre(m,g)))].map(g => `<button class="cat-item ${activeCat===g?"active":""}" data-cat="${g}">${g||"Barcha janrlar"}</button>`).join("");
       const chip = (attr, val, label, on) => `<button class="cat-item ${on?"active":""}" data-${attr}="${val}">${label}</button>`;
       document.getElementById("extra").innerHTML = (activeCat === "popular" ? [["day","Bugun"],["week","Hafta"],["month","Oy"],["views","Hamma vaqt"]].map(([v,l]) => chip("period",v,l,period===v)).join("") : "") +
+        (activeCat === "popular" ? "" : [["latest_id","Yangi"],["views","Ko‘p ko‘rilgan"],["rating","Reyting"]].map(([v,l]) => chip("sort",v,l,(sortBy||"latest_id")===v)).join("")) +
         [...new Set(movies.map(m => m.year).filter(Boolean))].sort((a,b) => b-a).map(y => chip("year",y,y,year===String(y))).join("");
-      document.getElementById("grid").innerHTML = list.map(card).join("") || `<p style="grid-column:1/-1;text-align:center;color:var(--muted)">Bu bo‘limda hozircha kino yo‘q.</p>`;
+      document.getElementById("moreBtn").hidden = list.length <= limit;
+      document.getElementById("grid").innerHTML = list.slice(0, limit).map(card).join("") || `<p style="grid-column:1/-1;text-align:center;color:var(--muted)">Bu bo‘limda hozircha kino yo‘q.</p>`;
     }
 
     function closeModal(){ document.getElementById("modal").classList.remove("open"); }
@@ -342,6 +408,16 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
         </div>
         ${episodesHtml}
         <p data-desc="${esc(m.code)}" style="color:var(--muted);white-space:pre-line">${esc(m.caption || "Ushbu filmni Telegram bot orqali tomosha qilishingiz mumkin.")}</p>`;
+      const sheet = document.getElementById("sheet"), top = sheet.querySelector?.(".detail-top");
+      if (top) {
+        const info = [["Janr",m.genre],["Davlat",countriesOf(m).join(", ")],["Yil",m.year],["Sifat",m.quality],["Til",m.lang],["Reyting",m.rating && "★ " + m.rating + " / 5"]].filter(x => x[1]);
+        sheet.querySelector(".chips-row")?.remove();
+        if (poster) top.style.setProperty("--bg-img", `url("${poster.replace(/"/g,"")}")`);
+        top.insertAdjacentHTML("afterend", `<dl class="info">${info.map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`);
+      }
+      const first = norm(String(m.genre||"").split(/[,;|/]/)[0]).trim();
+      const like = first ? movies.filter(x => x.code !== m.code && norm(x.genre).includes(first)).slice(0,10) : [];
+      if (like.length) document.getElementById("sheet").insertAdjacentHTML?.("beforeend", `<div class="sec-head"><h3>O‘xshash kinolar</h3></div><div class="h-row">${like.map(card).join("")}</div>`);
       document.getElementById("modal").classList.add("open");
       if (m.caption === undefined) fetch(`/api/movies/${encodeURIComponent(m.code)}`).then(r => r.json()).then(d => {
         m.caption = d.movie?.caption || "";
@@ -351,12 +427,19 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
     }
 
     document.addEventListener("click", e => {
+      const homeEl = e.target.closest("[data-home]");
+      if (homeEl) { homeMedia = homeEl.dataset.home; renderHome(); return; }
+      const quickEl = e.target.closest("[data-quick]");
+      if (quickEl) { sendToBot(quickEl.dataset.quick); return; }
       const openEl = e.target.closest("[data-open]");
       if (openEl) { openDetail(openEl.dataset.open); return; }
       const dotEl = e.target.closest("[data-dot]");
       if (dotEl) { spotIdx = Number(dotEl.dataset.dot); renderSpotlight(); return; }
       const goEl = e.target.closest("[data-go]");
       if (goEl) { go(goEl.dataset.go, goEl.dataset.value); return; }
+      const sortEl = e.target.closest("[data-sort]");
+      if (sortEl) { sortBy = sortEl.dataset.sort; renderAll(); return; }
+      if (e.target.closest("[data-load]")) { limit += 30; renderAll(); return; }
       const perEl = e.target.closest("[data-period]");
       if (perEl) { period = perEl.dataset.period; renderAll(); return; }
       const yearEl = e.target.closest("[data-year]");
@@ -388,33 +471,38 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
 
     const audio = document.getElementById("bgMusic"), mBtn = document.getElementById("musicToggleBtn");
     mBtn.onclick = () => {
-      if (audio.paused) { audio.play().then(() => mBtn.textContent = "🔊 Musiqa").catch(() => toast("Musiqa ijro etilmadi")); }
-      else { audio.pause(); mBtn.textContent = "🎵 Musiqa"; }
+      const done = on => mBtn.setAttribute("aria-pressed", on);
+      if (audio.paused) audio.play().then(() => done(true)).catch(() => toast("Musiqa ijro etilmadi"));
+      else { audio.pause(); done(false); }
     };
 
     document.querySelector(".seg").onclick = e => { const b = e.target.closest("[data-media]"); if(!b) return; activeMedia = b.dataset.media; renderAll(); };
-    document.querySelectorAll(".bnav button").forEach(b => b.onclick = () => go(b.dataset.tab));
-    document.getElementById("vipBtn").onclick = () => {
-      const url = `https://t.me/${BOT_USERNAME}?start=vip`;
-      if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank");
-    };
+    document.querySelectorAll(".bnav [data-tab]").forEach(b => b.onclick = () => go(b.dataset.tab));
     document.getElementById("randomBtn").onclick = () => { if(!movies.length) return; openDetail(movies[Math.floor(Math.random()*movies.length)].code); };
     const qEl = document.getElementById("q"), clr = document.getElementById("clearQ");
     qEl.oninput = () => { clr.classList.toggle("show", !!qEl.value); if (document.getElementById("list").hidden) { activeCat = activeCountry = ""; activeMedia = "all"; } renderAll(); show("list"); };
     clr.onclick = () => { qEl.value=""; clr.classList.remove("show"); renderAll(); };
 
-    let touchX = null;
-    const spotEl = document.getElementById("spotlight");
-    spotEl.ontouchstart = e => { touchX = e.touches[0].clientX; clearInterval(spotTimer); };
-    spotEl.ontouchend = e => {
-      const dx = e.changedTouches[0].clientX - touchX;
-      if (spotCount) spotIdx = (spotIdx + (Math.abs(dx) < 40 ? 0 : dx < 0 ? 1 : -1) + spotCount) % spotCount;
-      renderSpotlight();
-    };
     if (new Date().getMonth() === 11 || new Date().getMonth() === 0) {
-      for (let i = 0; i < 20; i++) document.body.insertAdjacentHTML("beforeend", `<i class="snow" style="left:${Math.random()*100}vw;animation-duration:${7+Math.random()*9}s;animation-delay:-${Math.random()*9}s">❄</i>`);
-      const days = Math.ceil((new Date(new Date().getFullYear()+1,0,1) - Date.now()) / 864e5);
-      if (new Date().getMonth() === 11) document.getElementById("countdown").textContent = `Yangi yilgacha ${days} kun`;
+      snow();
+    }
+
+    function snow(){
+      const c = document.createElement?.("canvas");
+      if (!c || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      c.id = "snow"; document.body.appendChild(c);
+      const g = c.getContext("2d"), r = Math.random;
+      const fit = () => { c.width = innerWidth; c.height = innerHeight; };
+      fit(); addEventListener("resize", fit);
+      const flakes = Array.from({length:45}, () => ({x:r(), y:r(), s:.6+r()*1.6, p:r()*6}));
+      (function draw(t = 0){
+        g.clearRect(0,0,c.width,c.height); g.fillStyle = "#fff";
+        for (const f of flakes) {
+          f.y = (f.y + f.s * .0005) % 1;
+          g.beginPath(); g.arc(f.x*c.width + Math.sin(t/1600+f.p)*12, f.y*c.height, f.s, 0, 7); g.fill();
+        }
+        requestAnimationFrame(draw);
+      })();
     }
 
     async function init(){
@@ -436,7 +524,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
         if (!res.ok || !data.ok) throw new Error("api");
         movies = Array.isArray(data.movies) ? data.movies : [];
         defaultPoster = data.default_poster_url || "";
-        renderSpotlight(); go("home"); hideSplash();
+        renderSpotlight(); go("home"); setTimeout(hideSplash, 1600);
       } catch {
         document.getElementById("catalogCount").textContent = "Xatolik";
         document.getElementById("grid").innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px">API ulanmadi. <button class="pill gold" onclick="init()">Qayta</button></div>`;
