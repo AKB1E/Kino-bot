@@ -107,66 +107,149 @@ body{background:#0c1024}
 #rows .h-row .card{flex-basis:132px}
 .land{flex:0 0 96px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border-radius:16px;background:var(--card);font-size:12px;font-weight:600}.land span{font-size:30px}.land small{color:var(--muted)}
 
-/* Refined cinematic interface: preserves original bot flow and controls */
-:root{--bg:#100b1d;--card:#211a35;--line:#ffffff18;--ink:#f7f3ff;--muted:#a69bbd;--accent:#ffc83d}
+/* ===== Reference-inspired mobile cinema UI ===== */
+:root{
+ --bg:#100b1d;--card:#1b1530;--line:#ffffff16;--ink:#f7f3ff;
+ --muted:#a69bbd;--accent:#ffc83d;--red:#f04478;
+ --head:Onest,system-ui,sans-serif;
+}
+html{background:#100b1d}
+body{background:radial-gradient(ellipse at 50% -15%,#282044 0%,#100b1d 52%);color:var(--ink);font-size:13px;padding-bottom:calc(76px + var(--safe))}
+.app{max-width:760px;padding:12px 12px 30px}
+.top{position:sticky;top:0;z-index:45;padding:2px 0 8px;background:linear-gradient(#100b1d 82%,transparent);gap:7px}
+.top .gold{height:38px;padding:0 12px;border-radius:11px;background:#1888ed;color:white;font-size:12px;white-space:nowrap}
+.top .round{height:38px;width:38px;background:#252039;border-radius:11px}
+.heart{height:38px;width:40px;border-radius:11px}
+.sub{font-size:10px;margin:0 0 8px 2px;color:#958ba9}
+.search-box{position:relative;top:auto;background:transparent;padding:4px 0 10px}
+.search-box input{height:42px;border:1px solid #ffffff12;border-radius:11px;background:#211b34;font-size:13px;padding-left:38px}
+.search-ico{left:12px;font-size:13px}
+#randomBtn{height:32px;width:32px;right:6px;top:9px;border-radius:9px}
+.quick{gap:9px;margin:0 -12px 12px;padding:0 12px 5px}
+.quick button{flex:0 0 57px;font-size:10px;color:#d9d2e5;gap:4px}
+.quick span{width:43px;height:43px;border-radius:13px;font-size:21px;background:linear-gradient(145deg,#39305a,#242039)!important;border:1px solid #ffffff10}
+.quick .on span{border:2px solid var(--accent);box-shadow:0 0 0 2px #ffc83d20}
+.hseg{background:#211a34;border-radius:12px;padding:3px;margin:2px 0 12px}
+.hseg button{padding:8px 4px;font-size:11px;color:#b9b0ca}
+.hseg .active{background:#ffc83d;color:#20172a}
+.slide{min-height:174px;padding:12px;border-radius:17px;background:#211a35;border:1px solid #ffffff0c}
+.slide::before{opacity:.22;filter:blur(24px) brightness(.32)}
+.slide img{width:94px;height:142px;border-radius:10px;object-fit:cover}
+.slide div{gap:2px}
+.slide h2{font-size:16px;line-height:1.25;margin:5px 0}
+.slide small{font-size:10px;color:#c2b9d1;margin-bottom:8px}
+.spot-tag{font-size:10px;color:#ffc83d}
+.pill.gold{background:#ffc83d;color:#21182b}
+.slide .pill{font-size:11px;min-height:31px;padding:6px 11px;border-radius:10px}
+.dots{margin:7px 0 13px}
+.sec-head{margin:18px 0 9px}
+.sec-head h3{font:700 14px Onest,system-ui,sans-serif}
+.sec-head span,.sec-head .more{font-size:10px}
+.h-row{gap:8px;margin:0 -12px;padding:0 12px 5px}
+.col-card{flex-basis:174px;background:transparent}
+.col-thumbs{height:82px;gap:2px;border-radius:12px;overflow:hidden;background:#211a35}
+.col-thumbs i{background:#211a35;color:#d4c8e8}
+.col-card strong{font-size:11px}.col-card small{font-size:9px}
+#rows .h-row .card{flex-basis:104px}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 9px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:760px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.poster-box{border-radius:10px;background:#241c39}
+.poster-box::before{background:linear-gradient(145deg,#342653,#1d172d);font-size:11px}
+.badge{font:700 10px Onest,system-ui,sans-serif;border-radius:0 6px 0 0}
+.card-title{font-size:11px;line-height:1.3;margin-top:6px}
+.card-sub{font-size:9px}
+.land{flex-basis:78px;padding:9px 4px;border-radius:12px;background:#211a35;font-size:10px}
+.land span{font-size:23px}.land small{font-size:9px}
+.tiles{gap:8px}.tile{border-radius:12px;min-height:68px;font-size:12px}
+.bnav{background:rgba(19,13,31,.97);border-top:1px solid #ffffff12;backdrop-filter:blur(14px);padding:7px 9px calc(7px + var(--safe))}
+.bnav button{font-size:10px;gap:3px;color:#9b91ae}
+.bnav button.active{color:#ffc83d}
+.bnav svg{width:19px;height:19px}
+.sheet{background:#1a142c;border:1px solid #ffffff12}
+.toast{background:#ffc83d;color:#20172a}
+.splash{background:radial-gradient(circle at 50% 32%,#30234e,#100b1d 72%)}
+@media(prefers-reduced-motion:reduce){.quick span,.slide,.card{transition:none}}
+
+
+/* Complete reference-matched interface polish */
+:root{--bg:#100b1d;--card:#1d1730;--line:#ffffff17;--ink:#f7f3ff;--muted:#a69bbd;--accent:#ffc83d}
 body{background:#100b1d;color:var(--ink)}
 .app{padding-top:12px}
-.top{gap:8px}
-.top .gold{background:linear-gradient(135deg,#2789e8,#1762b8);color:#fff;border-radius:12px}
-.top .heart{background:#ed4778;color:#fff;border-radius:12px}
-.sub{font-size:11px;color:#a69bbd}
-.search-box input{background:#211a35;border:1px solid #ffffff16;border-radius:14px}
-.quick{gap:10px;padding:4px 0 10px;scrollbar-width:none}
-.quick button{min-width:58px;flex:0 0 58px;display:flex;flex-direction:column;align-items:center;gap:5px;white-space:normal;text-align:center;font-size:10px}
-.quick button span{display:grid;place-items:center;width:49px;height:49px;border-radius:16px;font-size:22px;box-shadow:0 5px 14px #0004}
-.quick button:nth-child(4n+1) span{background:linear-gradient(145deg,#2789e8,#1459a6)!important}
+.top{display:flex;align-items:center;gap:7px;overflow-x:auto;scrollbar-width:none}
+.top .gold{flex:0 0 auto}
+.top .heart{flex:0 0 40px;background:#f04478;color:white;border-radius:11px}
+.sub{font-size:11px;color:#9c93ad}
+.search-box{background:transparent}
+.search-box input{background:#1c162d;border:1px solid #ffffff14;border-radius:13px}
+.quick{padding-bottom:7px}
+.quick button{min-width:58px;flex:0 0 58px;display:flex;flex-direction:column;align-items:center;gap:5px;white-space:normal;text-align:center}
+.quick span{display:grid;place-items:center;width:52px;height:52px;border-radius:17px;font-size:24px;background:linear-gradient(145deg,#3b2c61,#241c3c)!important;box-shadow:0 5px 14px #0003}
+.quick button:nth-child(4n+1) span{background:linear-gradient(145deg,#238fea,#1263b5)!important}
 .quick button:nth-child(4n+2) span{background:linear-gradient(145deg,#ff704f,#c83b31)!important}
 .quick button:nth-child(4n+3) span{background:linear-gradient(145deg,#36b8e8,#1679b7)!important}
 .quick button:nth-child(4n) span{background:linear-gradient(145deg,#d99b35,#8b5615)!important}
 .quick .on span{outline:2px solid var(--accent);outline-offset:3px}
-.hseg{background:#211a35;border-radius:13px}
-.hseg button.active{background:var(--accent);color:#20172a}
-.slide{background:#211a35;border:1px solid #ffffff14;border-radius:16px}
-.sec-head{margin:22px 0 10px}
+.hseg{background:#211a34}
+.slide{background:#211a35;border:1px solid #ffffff12}
+.slide img{box-shadow:0 8px 24px #0008}
+.sec-head{margin:23px 0 11px}
 .sec-head h3{font-size:16px;font-weight:800;letter-spacing:-.3px}
 .more{color:#eabf43}
-.h-row{scrollbar-width:none;padding-bottom:6px}
+.country-row{display:flex;gap:9px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.country-row .land{flex:0 0 104px;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid #ffffff0b;background:#211a35}
+.country-row .land span{font-size:25px}
+.country-row .land b{font-size:11px}
+.country-row .land small{font-size:9px}
+.collection-row .col-card{flex:0 0 174px;padding:0 0 9px;text-align:left;border:0;color:var(--ink)}
+.collection-row .col-thumbs{height:106px;border-radius:13px;background:#211a35}
+.collection-row .col-thumbs img{border-radius:5px}
+.collection-row .col-card strong{display:block;margin:8px 3px 1px;font-size:12px}
+.collection-row .col-card small{display:block;margin:0 3px;color:var(--muted);font-size:10px}
+.h-row{scrollbar-width:none}
 .h-row .card{flex:0 0 112px}
+.poster-box{border:1px solid #ffffff0b;background:linear-gradient(145deg,#39285f,#1d1730)}
 .card-title{font-size:12px;line-height:1.35}
 .card-sub{font-size:10px}
-.poster-box{border:1px solid #ffffff0c;background:linear-gradient(145deg,#39285f,#1d1730);border-radius:12px;overflow:hidden}
-.country-row{display:flex;gap:9px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
-.land{background:#211a35;border:1px solid #ffffff0d;border-radius:13px}
-.col-card{background:#211a35;border-radius:13px;overflow:hidden}
-.col-thumbs{border-radius:13px}
 .grid{gap:17px 10px}
-.banner{border-radius:16px;padding:18px;margin:8px 0 15px}
+.banner{border-radius:16px;padding:18px;margin:8px 0 15px;min-height:86px;display:flex;align-items:center;justify-content:space-between}
+.banner h2{margin:0;font:700 18px Onest,sans-serif}
+.banner b{font-size:30px}
+.cat-strip,.extra{padding-bottom:5px}
 .cat-item{border:1px solid #ffffff10;background:#211a35;color:#e7e0f2}
 .cat-item.active{background:var(--accent);color:#20172a;border-color:var(--accent)}
-.sheet{background:#1b1530;color:var(--ink);border:1px solid #ffffff18}
+.tiles .tile{border:1px solid #ffffff12;box-shadow:0 7px 18px #0002}
+.empty-shelf{color:var(--muted);padding:8px 2px;font-size:12px}
+.sheet{background:#1b1530;color:var(--ink);border:1px solid #ffffff16}
 .sheet .pill{background:#ffffff12}
 .sheet .pill.gold{background:var(--accent);color:#21182b}
+.detail-top img{box-shadow:0 8px 24px #0005}
+.info{display:grid;grid-template-columns:85px 1fr;gap:7px 10px;margin:14px 0;font-size:12px}
+.info dt{color:var(--muted)}.info dd{margin:0;font-weight:600}
 .ep{background:#2a2142;color:var(--ink)}
 .ep.watched{background:#493918;color:var(--accent)}
 .toast{background:var(--accent);color:#21182b}
-.home-more{width:100%;margin:16px 0 8px;min-height:46px}
-#moreBtn{min-height:44px}
-.bnav{background:rgba(17,12,29,.97);border-top:1px solid #ffffff15;backdrop-filter:blur(16px)}
-.bnav button.active{color:var(--accent)}
-@media(min-width:760px){.app{max-width:900px}.h-row .card{flex-basis:132px}}
+.bnav{display:flex;justify-content:space-around;gap:4px;background:rgba(17,12,29,.97);border-top:1px solid #ffffff15;backdrop-filter:blur(16px);padding:7px 10px calc(7px + var(--safe))}
+.bnav button{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:none;padding:5px 12px;color:#9b91ae;font-size:11px}
+.bnav button span{font-size:21px;line-height:1.1}
+.bnav button.active{background:#ffc83d18;color:var(--accent)}
+@media(min-width:760px){.app{max-width:900px}.h-row .card{flex-basis:132px}.collection-row .col-card{flex-basis:190px}}
 
+/* 2-blok: qimirlamasin */
+#rows .h-row.static-row,
+#rows .country-row,
+#rows .collection-row {
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+  animation: none !important;
+}
 
-/* Weekly carousels: five featured items, smooth looping and a dimensional TOP podium. */
-#weekLoop,#topLoop{scroll-behavior:smooth;scrollbar-width:none;align-items:stretch;padding:10px 5px 18px;perspective:900px}
-#weekLoop .card{flex:0 0 116px}
-.top3d .rank-wrap{position:relative;flex:0 0 128px;padding:8px 4px 4px;transform-style:preserve-3d;transition:transform .35s ease}
-.top3d .rank-wrap:nth-child(odd){transform:rotateY(11deg) translateY(5px)}
-.top3d .rank-wrap:nth-child(even){transform:rotateY(-11deg) translateY(0)}
-.top3d .rank-wrap:active{transform:translateY(-5px) rotateY(0) scale(1.03)}
-.top3d .rank-wrap .card{width:100%;flex-basis:100%}
-.rank-no{position:absolute;z-index:3;left:0;top:0;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#ffe28a,#c98b20);color:#25172a;font-weight:900;box-shadow:0 5px 14px #0008;border:2px solid #fff5}
-@media(hover:hover){.top3d .rank-wrap:hover{transform:translateY(-8px) rotateY(0) scale(1.04)}}
-@media(prefers-reduced-motion:reduce){#weekLoop,#topLoop{scroll-behavior:auto}.top3d .rank-wrap{transition:none}}
+/* 3-blok: qo'lda urganda silliq surilsin */
+#rows .h-row.smooth-row {
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
 
 </style>
 </head>
@@ -225,6 +308,11 @@ body{background:#100b1d;color:var(--ink)}
     <div id="sheet" class="sheet"></div>
   </div>
   <div id="toast" class="toast"></div>
+  <nav class="bnav" aria-label="Asosiy navigatsiya">
+    <button class="active" data-tab="home" type="button"><span>⌂</span>Asosiy</button>
+    <button data-tab="all" type="button"><span>☷</span>Barchasi</button>
+    <button data-tab="saved" type="button"><span>♡</span>Saqlangan</button>
+  </nav>
 
   <script>
     const BOT_USERNAME = "tarjimakinolar15_bot";
@@ -277,31 +365,48 @@ body{background:#100b1d;color:var(--ink)}
         watched[key] = [...new Set([...(watched[key] || []), part])];
         localStorage.setItem("watched_eps", JSON.stringify(watched));
         if (document.getElementById("modal").classList.contains("open")) openDetail(key, false);
-        syncServer({ action: "mark_watched", code: key, part });
       };
-      const payload = part > 1 ? `movie_${key}_p${part}` : key;
-      const url = `https://t.me/${BOT_USERNAME}?start=${encodeURIComponent(payload)}`;
-      mark();
-      sending = false;
-      if (tg?.openTelegramLink) tg.openTelegramLink(url);
-      else window.open(url, "_blank", "noopener");
-      toast("✈ Telegram bot ochilmoqda — kino shu chatga yuboriladi");
+      toast("Yuborilmoqda…");
+
+      if (initData) {
+        try {
+          const r = await fetch("/api/send-movie", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
+            body: JSON.stringify({ code: key, part }),
+          });
+          const d = await r.json();
+          if (r.ok && d.ok) {
+            mark(); sending = false;
+            toast("✅ Kino botga yuborildi — chatni oching");
+            return;
+          }
+        } catch {}
+      }
+      sending = false; mark();
+      fallbackDeepLink(code, part);
+      toast("✈ Bot ochildi — kino yuboriladi");
     }
 
     function renderSpotlight(){
       const top = [...movies].sort((a,b) => (b.week||0) - (a.week||0) || (b.views||0) - (a.views||0)).slice(0, 5);
       const box = document.getElementById("spotlight"), dots = document.getElementById("dots");
       box.innerHTML = top.map((m,i) => `<article class="slide" data-open="${esc(m.code)}" style="${m.poster_url?`--bg-img:url('${esc(m.poster_url)}')`:""}"><div>
-        <span class="spot-tag">🏆 ${i ? "Hafta topi №" + (i+1) : "Hafta kinosi"}</span><h2>${esc(m.name)}</h2><small>${esc([m.year, m.genre, m.rating && "★ " + m.rating].filter(Boolean).join(" · "))}</small>
+        <span class="spot-tag">🏆 ${i ? "Haftaning TOPi №" + (i+1) : "Haftaning TOPi"}</span><h2>${esc(m.name)}</h2><small>${esc([m.year, m.genre, m.rating && "★ " + m.rating].filter(Boolean).join(" · "))}</small>
         <button class="pill gold" data-quick="${esc(m.code)}">📥 Botga yuborish</button></div>${m.poster_url?`<img src="${esc(m.poster_url)}" alt="" onerror="this.remove()">`:""}</article>`).join("");
       const mark = n => dots.innerHTML = top.map((_,i) => `<span class="dot ${i===n?"active":""}"></span>`).join("");
       mark(0);
-      const at = () => Math.round(box.scrollLeft / (box.clientWidth + 10));
+      const at = () => Math.min(top.length - 1, Math.max(0, Math.round(box.scrollLeft / Math.max(1, box.clientWidth + 10))));
       box.onscroll = () => mark(at());
       clearInterval(spotTimer);
       let touched = 0;
       box.ontouchstart = () => touched = Date.now();
-      spotTimer = setInterval(() => { if (top.length && Date.now() - touched > 8000) box.scrollTo({left: (at()+1) % top.length * (box.clientWidth+10), behavior:"smooth"}); }, 5000);
+      spotTimer = setInterval(() => {
+        if (!top.length || Date.now() - touched < 8000) return;
+        const next = at() >= top.length - 1 ? 0 : at() + 1;
+        box.scrollTo({ left: next * (box.clientWidth + 10), behavior: next === 0 ? "auto" : "smooth" });
+        mark(next);
+      }, 5000);
     }
 
     const GENRES = "Afsona,Anime,Biografiya,Detektiv,Drama,Fantastika,Fentezi,Film-nuar,Harbiy,Hayotiy,Hind,Hujjatli,Jangari,Klassika,Komediya,Konsert,Kriminal,Melodrama,Multfilm,Musiqiy,Oilaviy,Qo‘rqinchli,Romantika,Sarguzasht,Serial,Sport,Tarixiy,Triller,Turk,Vestern".split(",");
@@ -365,45 +470,23 @@ body{background:#100b1d;color:var(--ink)}
     }
 
     let homeMedia = "all";
-    let homeLatestLimit = 30;
-    let homeCarouselTimers = [];
-    function startLoopingRow(id){
-      const row = document.getElementById(id);
-      if (!row || row.children.length < 2) return;
-      let pausedUntil = 0;
-      const pause = () => { pausedUntil = Date.now() + 9000; };
-      row.addEventListener("touchstart", pause, {passive:true});
-      row.addEventListener("pointerdown", pause);
-      const timer = setInterval(() => {
-        if (Date.now() < pausedUntil) return;
-        const item = row.firstElementChild;
-        if (!item) return;
-        const step = item.getBoundingClientRect().width + 10;
-        const max = row.scrollWidth - row.clientWidth;
-        if (row.scrollLeft >= max - step * .6) row.scrollTo({left:0,behavior:"smooth"});
-        else row.scrollBy({left:step,behavior:"smooth"});
-      }, 3200);
-      homeCarouselTimers.push(timer);
-    }
     function renderHome(){
-      homeCarouselTimers.forEach(clearInterval); homeCarouselTimers = [];
       const list = movies.filter(m => homeMedia === "all" || isSeries(m) === (homeMedia === "series"));
       const sorted = key => [...list].sort((a,b) => Number(b[key]||0) - Number(a[key]||0) || Number(b.views||0) - Number(a.views||0));
-      const head = (title, page) => `<div class="sec-head"><h3>${title}</h3><button class="more" data-go="${page}">Hammasi ›</button></div>`;
+      const head = (title, page, value = "") => `<div class="sec-head"><h3>${title}</h3><button class="more" data-go="${page}" ${value?`data-value="${esc(value)}"`:""}>Hammasi ›</button></div>`;
       const cols = GENRES.filter(g => g !== "Serial").map(g => [g, list.filter(m => hasGenre(m,g))]).filter(x => x[1].length).sort((a,b) => b[1].length - a[1].length);
-      const weekly = [...list].sort((a,b) => Number(b.latest_id||0) - Number(a.latest_id||0)).slice(0,5);
-      const topFive = sorted("week").slice(0,5);
-      const ranked = topFive.map((m,i) => `<div class="rank-wrap"><span class="rank-no">${i+1}</span>${card(m)}</div>`).join("");
+      const countries = landNames().filter(c => inLand(c) > 0).slice(0,18);
+      const latest = [...list].sort((a,b) => Number(b.latest_id||b.code||0) - Number(a.latest_id||a.code||0)).slice(0,18);
+      const top = sorted("week").slice(0,12);
+      const shelf = (items, empty, cls = "static-row") => items.length ? `<div class="h-row ${cls}">${items.map(card).join("")}</div>` : `<p class="empty-shelf">${empty}</p>`;
       document.querySelectorAll(".hseg button").forEach(b => b.classList.toggle("active", b.dataset.home === homeMedia));
       document.getElementById("rows").innerHTML =
-        (cols.length ? head("📚 Kolleksiyalar","genres") + `<div class="h-row">${cols.map(([g,l]) => `<div class="col-card" data-go="genre" data-value="${g}"><div class="col-thumbs">${[0,1,2,3].map(i => l[i]?.poster_url ? `<img src="${esc(l[i].poster_url)}" loading="lazy" onerror="this.remove()">` : `<i>${ICONS[GENRES.indexOf(g)]}</i>`).join("")}</div><strong>${g}</strong><small>${l.length} ta kino</small></div>`).join("")}</div>` : "") +
-        head("🎞 Hafta kinolari","new") + `<div class="h-row week-loop" id="weekLoop">${weekly.map(card).join("")}</div>` +
-        head("🔥 Haftaning TOPi","popular") + `<div class="h-row top3d" id="topLoop">${ranked}</div>` +
-        head("🌍 Davlatlar","countries") + `<div class="h-row">${landNames().slice(0,20).map(c => `<button class="land" data-go="country" data-value="${esc(c)}"><span>${flag(c)}</span>${esc(c)}<small>${inLand(c)} ta</small></button>`).join("")}</div>` +
-        head("🆕 Eng oxirgi chiqqanlar","new") +
-        `<div class="grid">${sorted("latest_id").slice(0,homeLatestLimit).map(card).join("")}</div>` +
-        (list.length > homeLatestLimit ? `<button class="pill gold home-more" data-home-load="1">Yana kinolarni ko‘rsatish ↓</button>` : "");
-      startLoopingRow("weekLoop"); startLoopingRow("topLoop");
+        (countries.length ? head("🌍 Davlatlar","countries") + `<div class="country-row">${countries.map(c => `<button class="land" data-go="country" data-value="${esc(c)}"><span>${flag(c)}</span><b>${esc(c)}</b><small>${inLand(c)} ta kino</small></button>`).join("")}</div>` : "") +
+        (cols.length ? head("📚 Kolleksiyalar","genres") + `<div class="h-row collection-row">${cols.slice(0,16).map(([g,l]) => `<button class="col-card" data-go="genre" data-value="${esc(g)}"><div class="col-thumbs">${[0,1,2,3].map(i => l[i]?.poster_url ? `<img src="${esc(l[i].poster_url)}" loading="lazy" onerror="this.remove()">` : `<i>${ICONS[GENRES.indexOf(g)]||"🎬"}</i>`).join("")}</div><strong>${esc(g)}</strong><small>${l.length} ta kino</small></button>`).join("")}</div>` : "") +
+        head("🎬 Tavsiya etiladi","all") + shelf(latest,"Hozircha kinolar yo‘q.","static-row") +
+        head("🔥 Haftaning TOPi","popular") + shelf(top,"TOP ro‘yxatida hozircha kino yo‘q.","smooth-row") +
+        cols.slice(0,8).map(([g,l]) => head(`${ICONS[GENRES.indexOf(g)]||"🎬"} ${esc(g)}`,"genre",g) + shelf([...l].sort((a,b) => Number(b.latest_id||0)-Number(a.latest_id||0)).slice(0,12),"Bu janrda kino yo‘q.","static-row")).join("") +
+        head("🎞 Barcha kinolar","all") + `<div class="grid">${sorted("latest_id").slice(0,24).map(card).join("")}</div>`;
     }
 
     function getFiltered(){
@@ -493,17 +576,8 @@ body{background:#100b1d;color:var(--ink)}
         if (poster) top.style.setProperty("--bg-img", `url("${poster.replace(/"/g,"")}")`);
         top.insertAdjacentHTML("afterend", `<dl class="info">${info.map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`);
       }
-      const titleTokens = name => norm(name).replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(w => w.length >= 3 && !/^\d+$/.test(w) && !["film","kino","qism","the","and","part","movie"].includes(w));
-      const baseTokens = titleTokens(m.name);
-      const franchise = movies.filter(x => x.code !== m.code && (
-        norm(x.name).startsWith(norm(m.name)) || norm(m.name).startsWith(norm(x.name)) ||
-        titleTokens(x.name).some(w => baseTokens.includes(w))
-      ));
       const first = norm(String(m.genre||"").split(/[,;|/]/)[0]).trim();
-      const genreMatches = first ? movies.filter(x => x.code !== m.code && norm(x.genre).includes(first)) : [];
-      const unique = new Map();
-      [...franchise, ...genreMatches].forEach(x => unique.set(String(x.code), x));
-      const like = [...unique.values()].slice(0,10);
+      const like = first ? movies.filter(x => x.code !== m.code && norm(x.genre).includes(first)).slice(0,10) : [];
       if (like.length) document.getElementById("sheet").insertAdjacentHTML?.("beforeend", `<div class="sec-head"><h3>O‘xshash kinolar</h3></div><div class="h-row">${like.map(card).join("")}</div>`);
       document.getElementById("modal").classList.add("open");
       if (m.caption === undefined) fetch(`/api/movies/${encodeURIComponent(m.code)}`).then(r => r.json()).then(d => {
@@ -515,8 +589,7 @@ body{background:#100b1d;color:var(--ink)}
 
     document.addEventListener("click", e => {
       const homeEl = e.target.closest("[data-home]");
-      if (homeEl) { homeMedia = homeEl.dataset.home; homeLatestLimit = 30; renderHome(); return; }
-      if (e.target.closest("[data-home-load]")) { homeLatestLimit += 30; renderHome(); return; }
+      if (homeEl) { homeMedia = homeEl.dataset.home; renderHome(); return; }
       const quickEl = e.target.closest("[data-quick]");
       if (quickEl) { sendToBot(quickEl.dataset.quick); return; }
       const openEl = e.target.closest("[data-open]");
@@ -558,18 +631,11 @@ body{background:#100b1d;color:var(--ink)}
     });
 
     const audio = document.getElementById("bgMusic"), mBtn = document.getElementById("musicToggleBtn");
-    const setMusicState = on => mBtn.setAttribute("aria-pressed", String(on));
-    const tryAutoplay = () => audio.play().then(() => setMusicState(true)).catch(() => setMusicState(false));
-    // Try on entry, then retry once after the first real interaction (browser autoplay policy).
-    tryAutoplay();
-    const firstGesture = () => { if (audio.paused) tryAutoplay(); document.removeEventListener("pointerdown", firstGesture); };
-    document.addEventListener("pointerdown", firstGesture, { once: true, passive: true });
     mBtn.onclick = () => {
-      if (audio.paused) audio.play().then(() => setMusicState(true)).catch(() => toast("Musiqa ijro etilmadi"));
-      else { audio.pause(); setMusicState(false); }
+      const done = on => mBtn.setAttribute("aria-pressed", on);
+      if (audio.paused) audio.play().then(() => done(true)).catch(() => toast("Musiqa ijro etilmadi"));
+      else { audio.pause(); done(false); }
     };
-    audio.addEventListener("pause", () => setMusicState(false));
-    audio.addEventListener("play", () => setMusicState(true));
 
     document.querySelector(".seg").onclick = e => { const b = e.target.closest("[data-media]"); if(!b) return; activeMedia = b.dataset.media; renderAll(); };
     document.querySelectorAll(".bnav [data-tab]").forEach(b => b.onclick = () => go(b.dataset.tab));
