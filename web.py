@@ -16,7 +16,21 @@ FILES = {
     "/music.mp3": ("music.mp3", "audio/mpeg"),
 }
 _posters = {}
+_SEND_COOLDOWN = {}
 MAX_INIT_DATA_AGE = 86400  # 24 soat
+
+
+def check_rate_limit(uid: int, seconds: float = 3.0) -> bool:
+    now = time.monotonic()
+    last = _SEND_COOLDOWN.get(uid, 0.0)
+    if now - last < seconds:
+        return False
+    _SEND_COOLDOWN[uid] = now
+    if len(_SEND_COOLDOWN) > 5000:
+        cutoff = now - 60.0
+        for k in [k for k, v in _SEND_COOLDOWN.items() if v < cutoff]:
+            _SEND_COOLDOWN.pop(k, None)
+    return True
 
 
 def verify_telegram_init_data(init_data: str):
@@ -40,19 +54,13 @@ def verify_telegram_init_data(init_data: str):
         calc_hash = hmac.new(secret, check_str.encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(calc_hash, received_hash):
             return None
-        user_raw = pairs.get("user")
-        if not user_raw:
-            return None
-        user_obj = json.loads(user_raw)
-        if not user_obj.get("id"):
-            return None
-        return user_obj
+        user_obj = json.loads(pairs.get("user") or "{}")
+        return user_obj if user_obj.get("id") else None
     except Exception:
         return None
 
 
 def is_subscribed(user_id):
-    """Majburiy obunani botdagi kabi tekshiradi (mini app orqali chetlab o'tilmasin)."""
     if vip.is_vip(user_id):
         return True
     for ch in get_channels_by_type("sub") + get_channels_by_type("request"):
@@ -72,7 +80,6 @@ def is_subscribed(user_id):
 
 
 def enrich(m, stats):
-    """Janr, davlat, yil kiritilmagan bo'lsa izohdan oladi."""
     text = m.pop("caption", "") or ""
     for key, word in (("genre", "Janr"), ("country", "Davlat"), ("year", "Yil")):
         found = re.search(word + r"[^:\n]{0,6}:\s*([^\n]+)", text, re.I)
@@ -167,7 +174,6 @@ def send_movie_via_bot_api(chat_id: int, code: str, part_num: int = 1):
 
 
 def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_header=""):
-    """(status, headers, body) qaytaradi"""
     path = urlsplit(target).path
     cors = {
         "Access-Control-Allow-Origin": "*",
@@ -235,7 +241,7 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
                     saved = toggle_user_favorite(uid, code)
                     return 200, {**cors, "Content-Type": "application/json"}, json.dumps({"ok": True, "saved": saved}).encode()
                 if action == "mark_watched" and code:
-                    part_num = int(data.get("part") or 1)
+                    part_num = max(1, int(data.get("part") or 1))
                     mark_user_watched(uid, code, part_num)
                     return 200, {**cors, "Content-Type": "application/json"}, json.dumps({"ok": True}).encode()
             favs = get_user_favorites(uid)
@@ -247,6 +253,8 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
             if not user:
                 return 401, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"Unauthorized"}'
             uid = int(user["id"])
+            if not check_rate_limit(uid, 3.0):
+                return 429, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"rate_limit"}'
             data = json.loads(body_bytes.decode() or "{}")
             code = str(data.get("code") or "").strip()
             part_num = max(1, int(data.get("part") or 1))
