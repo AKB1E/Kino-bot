@@ -117,6 +117,8 @@ async def on_button(update, context):
         if setting("card"):
             rows.append([B("💳 Karta (chek yuborish)", callback_data=f"vip:pay:{d}")])
         return await say(chat, "To'lov usulini tanlang:", reply_markup=M(rows))
+    if action in ("stars", "pay") and int(parts[2]) not in tariffs():
+        return await offer(update, context)
     if action == "stars":
         d = int(parts[2])
         return await context.bot.send_invoice(chat, title=f"VIP {d} kun", description="VIP obuna",

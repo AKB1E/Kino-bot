@@ -5,357 +5,132 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tarjima Kinolar — Web App</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;700&family=Unbounded:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Onest:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <style>
-:root{--bg:#120e1c;--card:#1d172c;--line:#ffffff14;--ink:#f5f1fb;--muted:#a59cb8;--accent:#ffc83d;--red:#ff5a67;--safe:env(safe-area-inset-bottom,0px);--head:Unbounded,system-ui,sans-serif}
+:root{--bg:#0a0a0d;--card:#17171d;--line:#ffffff14;--ink:#f5f5f7;--muted:#9a9aa6;--red:#e50914;--gold:#ffc83d;--safe:env(safe-area-inset-bottom,0px);--logo:"Bebas Neue",Impact,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Onest,system-ui,sans-serif;padding-bottom:calc(84px + var(--safe))}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:14px/1.45 Onest,system-ui,sans-serif;padding-bottom:calc(70px + var(--safe))}
 button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;border:0}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.app{max-width:1100px;margin:auto;padding:14px 16px 24px}
-.splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--bg);transition:opacity .3s}
-.splash.hide{opacity:0;pointer-events:none}.tree{font-size:64px}.skip-btn{color:var(--muted)}
-.topbar,.cat-strip,.h-row,.range-tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
-.topbar{margin-bottom:10px}
-.pill,.cat-item,.country-chip{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:99px;background:var(--card);font-weight:600;font-size:13px}
-.pill.gold{background:var(--accent);color:#1b1305}.pill.active,.cat-item.active,.country-chip.active{background:var(--ink);color:var(--bg)}
-.icon-btn{margin-left:auto;flex:none;width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--red)}
-.search-box{position:sticky;top:0;z-index:40;display:flex;align-items:center;padding:6px 0 10px;background:var(--bg)}
-.search-box input{width:100%;height:50px;padding:0 46px 0 44px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:16px}
-.search-box input:focus{border-color:var(--accent);outline:0}
-.search-ico{position:absolute;left:15px}.clear-x{position:absolute;right:10px;display:none;font-size:22px}.clear-x.show{display:block}
-.cat-strip{margin-bottom:8px}.cat-tile{font-size:16px}
-.seg{display:flex;background:var(--card);border-radius:14px;padding:4px;margin-bottom:16px}
-.seg button{flex:1;padding:8px;border-radius:10px;color:var(--muted);font-weight:600}.seg button.active{background:var(--accent);color:#1b1305}
-.spotlight{display:grid;grid-template-columns:1fr 112px;gap:14px;align-items:center;min-height:200px;padding:18px;border-radius:22px;background-color:var(--card)}
-.spotlight:empty{display:none}
-.spot-tag{color:var(--accent);font-weight:700;font-size:12px}.spotlight h2{font:700 19px/1.3 var(--head);margin:8px 0;overflow-wrap:anywhere}
-.spot-meta{color:#d8d1e6;font-size:12px;margin-bottom:14px}
-.spot-poster{width:112px;aspect-ratio:2/3;object-fit:cover;border-radius:12px;box-shadow:0 14px 30px #0009}
-.dots{display:flex;justify-content:center;gap:6px;margin:10px 0}.dot{width:7px;height:7px;padding:0;border-radius:9px;background:#fff3}.dot.active{width:22px;background:var(--accent)}
-.sec-head{display:flex;justify-content:space-between;align-items:baseline;margin:24px 0 12px}
-.sec-head h3{margin:0;font:600 15px var(--head)}.sec-head span{color:var(--muted);font-size:12px}
-.col-card{flex:0 0 156px;background:var(--card);border-radius:16px;overflow:hidden;cursor:pointer}
-.col-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:2px;height:100px}.col-thumbs img{width:100%;height:100%;object-fit:cover}
-.col-info{padding:10px}.col-info strong,.col-info small{display:block}.col-info small{color:var(--muted)}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 10px}@media(min-width:680px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
-.card{cursor:pointer;transition:transform .15s}.card:active{transform:scale(.96)}
-.poster-box{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--card)}
-.poster-box img{width:100%;height:100%;object-fit:cover}
-.badge{position:absolute;left:0;bottom:8px;padding:3px 10px 3px 8px;background:var(--accent);color:#1b1305;font:700 10px var(--head);border-right:3px dashed var(--bg)}
-.card-title{margin-top:8px;font-weight:600;font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.card-sub{color:var(--muted);font-size:11px}
-.modal{position:fixed;inset:0;z-index:80;display:none;align-items:flex-end;background:#000b}.modal.open{display:flex}
-.sheet{width:100%;max-width:640px;margin:auto auto 0;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;background:var(--card);padding:18px 16px calc(24px + var(--safe))}
-.sheet .pill{background:#ffffff12}.sheet .pill.gold{background:var(--accent)}.sheet .pill.active{background:var(--ink)}
-.detail-top{display:grid;grid-template-columns:118px 1fr;gap:14px}.detail-top img{width:118px;aspect-ratio:2/3;object-fit:cover;border-radius:12px}
-.chips-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.tag{padding:3px 9px;border-radius:8px;background:#ffffff12;font-size:11px}
-.range-tabs{margin:8px 0}.ep-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
-.ep{position:relative;height:44px;border-radius:10px;background:#ffffff12;font-weight:700}.ep.watched{color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
-.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + var(--safe));z-index:120;padding:12px;border-radius:12px;background:var(--ink);color:var(--bg);text-align:center;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}.toast.show{opacity:1}
-.bnav{position:fixed;inset:auto 0 0;z-index:60;display:flex;justify-content:center;gap:12px;padding:8px 12px calc(8px + var(--safe));background:#171223;border-top:1px solid var(--line)}
-.bnav button{flex:1;max-width:220px;padding:10px;border-radius:12px;color:var(--muted);font-weight:700}.bnav button.active{color:var(--accent);background:#ffc83d1a}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 [hidden]{display:none!important}
-.h-row{scroll-snap-type:x proximity}.h-row .card{flex:0 0 116px;scroll-snap-align:start}
-.rank{position:relative;margin-left:22px}.rank b{position:absolute;left:-22px;bottom:30px;z-index:2;font:700 56px/1 var(--head);color:var(--bg);-webkit-text-stroke:2px var(--accent)}
-.more{color:var(--accent);font-weight:700}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{min-height:72px;padding:12px;border-radius:14px;background:var(--card);text-align:left;font-weight:700}.tile small{display:block;color:var(--muted)}
-.poster-box::before{content:"🎬 " attr(data-name);position:absolute;inset:0;display:grid;place-content:center;padding:8px;text-align:center;font-weight:700;font-size:12px;background:linear-gradient(160deg,#3a2a66,#1d172c)}
-.poster-box img{position:relative}
-.spotlight{touch-action:pan-y;user-select:none}
-.tile:nth-child(6n+1){background:#b83280}.tile:nth-child(6n+2){background:#2563a8}.tile:nth-child(6n+3){background:#6d3fc4}.tile:nth-child(6n+4){background:#a86a12}.tile:nth-child(6n+5){background:#197a62}.tile:nth-child(6n){background:#b03a3a}.tile small{color:#ffffffc0}
-.snow{position:fixed;top:-20px;z-index:90;pointer-events:none;color:#fff8;animation:fall linear infinite}@keyframes fall{to{transform:translateY(105vh) rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.snow{display:none}}
-.head{display:flex;align-items:center;gap:8px;margin-bottom:6px}.head strong{margin-right:auto;font:700 18px var(--head)}.head span{color:var(--accent);margin-left:5px}
-.round{width:42px;height:42px;border-radius:50%;background:var(--card);display:grid;place-items:center}.round[aria-pressed="true"]{background:var(--accent);color:#1b1305}
-.round svg{width:20px;height:20px}
-.quick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px}.quick button{flex:1 0 auto;padding:9px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:13px}
-.spotlight{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0;min-height:0;background:none;touch-action:auto}
-.slide{position:relative;flex:0 0 100%;scroll-snap-align:center;aspect-ratio:4/5;max-height:420px;border-radius:20px;overflow:hidden;background:linear-gradient(150deg,#4a3380,#1d172c);cursor:pointer}
-.slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
-.slide div{position:absolute;inset:auto 0 0;padding:70px 16px 16px;background:linear-gradient(transparent,#0d0a15f2 65%)}
-.slide h2{margin:4px 0;font:700 22px/1.25 var(--head)}.slide small{display:block;color:#d8d1e6;margin-bottom:12px}
-.bnav{gap:0;justify-content:space-around}.bnav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;font-size:11px}.bnav button.active{background:none}.bnav svg{width:22px;height:22px}#vipBtn{color:var(--accent)}
-#snow{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.55}
-.splash{background:radial-gradient(circle at 50% 30%,#2b1d55,#0b0814 75%)}
-.splash h1{margin:0;font:700 26px var(--head)}.splash p{margin:0;color:var(--muted);text-align:center;padding:0 20px}
-.xtree{position:relative;width:230px;height:210px}.xtree b{position:absolute;left:97px;top:0;font-size:38px;color:var(--accent);text-shadow:0 0 20px var(--accent)}
-.xtree i{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 12px 2px var(--c);animation:blink 1.4s ease-in-out infinite alternate}@keyframes blink{to{opacity:.3}}
-.bar{width:150px;height:4px;border-radius:4px;background:#ffffff1f;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);animation:load 1.6s ease forwards}@keyframes load{from{width:0}to{width:100%}}
-.quick button{flex:0 0 68px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;background:none;font-size:11px;white-space:nowrap}
-.quick span{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:26px;border:2px solid transparent}.quick .on span{border-color:var(--accent)}
-.banner{display:flex;justify-content:space-between;align-items:center;padding:18px;border-radius:20px;margin-bottom:14px}.banner h2{margin:0;font:700 19px var(--head)}.banner b{font-size:44px}
-.tile{position:relative;overflow:hidden;min-height:84px}.tile em{position:absolute;right:4px;bottom:-4px;font-size:40px;font-style:normal;transform:rotate(-10deg)}
-.pick{display:flex;align-items:center;gap:14px;width:100%;margin-top:18px;padding:18px;border-radius:20px;text-align:left;background:linear-gradient(120deg,#c2410c,#86198f)}.pick b{font:700 16px var(--head)}.pick small{display:block;margin-top:4px}.pick em{font-size:44px;font-style:normal}
-.moods{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.q,.star{position:absolute;top:6px;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700}.q{left:6px;background:#e11d48}.star{right:6px;background:#000c;color:var(--accent)}
+.app{max-width:900px;margin:auto;padding:10px 14px 24px}
+
+/* kirish */
+.splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000;overflow:hidden;transition:opacity .5s,transform .5s}
+.splash.hide{opacity:0;transform:scale(1.08);pointer-events:none}
+.splash::before{content:"";position:absolute;width:130vmax;height:130vmax;background:radial-gradient(circle,#e5091455,transparent 45%);animation:glow 2.6s ease-in-out infinite alternate}
+@keyframes glow{from{transform:scale(.6);opacity:.4}to{transform:scale(1);opacity:1}}
+.splash>*{position:relative}
+.logo-big{display:flex;font:120px/1 var(--logo);color:var(--red);text-shadow:0 0 40px #e50914aa}
+.logo-big i{font-style:normal;animation:zoomIn .9s cubic-bezier(.2,.9,.25,1.3) both}.logo-big i+i{animation-delay:.25s}
+@keyframes zoomIn{from{opacity:0;transform:scale(3.2);filter:blur(14px)}}
+.splash h1{margin:0;padding:0 16px;text-align:center;font:clamp(26px,8vw,38px) var(--logo);letter-spacing:3px;animation:rise .7s .6s both}
+.splash p{margin:0;color:var(--muted);padding:0 24px;text-align:center;animation:rise .7s .8s both}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+.skip-btn{margin-top:18px;min-width:200px;padding:14px 26px;border-radius:8px;background:var(--red);font-weight:800;font-size:15px;animation:rise .7s 1s both}
+
+/* yuqori qism */
+.top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.brand{margin-right:auto;min-width:0;white-space:nowrap;overflow:hidden;font:22px var(--logo);letter-spacing:1px}.brand b{color:var(--red);font-size:28px;margin-right:6px}
+.round{width:40px;height:40px;border-radius:50%;background:var(--card);display:grid;place-items:center}.round[aria-pressed="true"]{background:var(--red)}
+.round svg{width:19px;height:19px}
+.search-box{position:relative;display:flex;align-items:center;margin-bottom:10px}
+.search-box input{width:100%;height:44px;padding:0 84px 0 40px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.search-box input:focus{outline:0;border-color:#fff8}
+.search-ico{position:absolute;left:13px}.clear-x{position:absolute;right:48px;display:none;font-size:22px}.clear-x.show{display:block}
+#randomBtn{position:absolute;right:6px;width:34px;height:34px;border-radius:8px;background:#ffffff14}
+.quick,.h-row,.cat-strip{display:flex;overflow-x:auto;scrollbar-width:none}
+.quick{gap:8px;margin:0 -14px 14px;padding:0 14px}
+.quick button,.cat-item{flex:none;padding:7px 14px;border-radius:99px;border:1px solid #ffffff38;font-weight:600;font-size:12px}
+.quick .on,.cat-item.active{background:var(--ink);border-color:var(--ink);color:#000}
+.cat-strip{gap:8px;padding-bottom:8px}
+
+/* bosh banner */
+.spotlight{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.spotlight:empty{display:none}
+.slide{position:relative;isolation:isolate;flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:18px 16px 16px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(160deg,#3a0d12,#121217);text-align:center;cursor:pointer}
+.slide::before{content:"";position:absolute;inset:-30px;z-index:-2;background:var(--bg-img) center/cover;filter:blur(24px) saturate(1.3) brightness(.65)}
+.slide::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 40%,#000d)}
+.slide-poster{width:min(58vw,230px);aspect-ratio:2/3;border-radius:12px;overflow:hidden;display:grid;place-items:center;font-size:48px;box-shadow:0 18px 40px #000b}
+.slide-poster img{width:100%;height:100%;object-fit:cover}
+.slide-info{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px}
+.spot-tag{color:var(--gold);font-weight:700;font-size:11px}
+.slide h2{margin:0;font-size:22px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}
+.slide small{color:#d0d0d8}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 16px;border-radius:8px;background:#ffffff1f;font-weight:700;font-size:13px}
+.pill.gold{background:var(--ink);color:#000}.pill.active{background:var(--red);color:#fff}
+.dots{display:flex;justify-content:center;gap:5px;margin:10px 0}.dot{width:6px;height:6px;border-radius:9px;background:#fff4;transition:width .2s}.dot.active{width:18px;background:var(--red)}
+
+/* qatorlar va kartalar */
+.sec-head{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px}
+.sec-head h3{margin:0;font-size:17px;font-weight:800}.sec-head span{color:var(--muted);font-size:12px}
+.more{color:var(--muted);font-weight:600;font-size:12px}
+.h-row{gap:9px;margin:0 -14px;padding:0 14px 6px;scroll-snap-type:x proximity;scroll-padding:0 14px}
+.h-row .card{flex:0 0 122px;scroll-snap-align:start}
+.card{cursor:pointer;min-width:0;transition:transform .2s;animation:rise .4s both}.card:active{transform:scale(.94)}
+.poster-box{position:relative;isolation:isolate;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:var(--card)}
+.poster-box::before{content:attr(data-name);position:absolute;inset:0;z-index:-2;display:grid;place-content:center;padding:8px;text-align:center;font-weight:800;background:linear-gradient(160deg,#5c1218,#17171d)}
+.poster-box img{width:100%;height:100%;object-fit:cover}
+/* yotiq (videodan olingan) rasm: kesilmaydi, orqasi xira fon bilan to'ladi */
+.wide::after{content:"";position:absolute;inset:-20px;z-index:-1;background:var(--wide-img) center/cover;filter:blur(14px) brightness(.55)}
+.poster-box.wide img,.slide-poster.wide img{object-fit:contain}
+.slide-poster.wide{position:relative;isolation:isolate;width:100%;aspect-ratio:16/10}
+.badge,.q,.star{position:absolute;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700;background:#000b}
+.badge{left:5px;bottom:5px}.q{left:5px;top:5px;background:var(--red)}.star{right:5px;top:5px;color:var(--gold)}
+.card-title{margin-top:6px;font-size:12px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-sub{color:var(--muted);font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 9px}@media(min-width:640px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.ranked{gap:4px}.rank{display:flex;align-items:flex-end;flex:none}
+.rank>b{font:130px/.8 var(--logo);color:var(--bg);-webkit-text-stroke:2px #8a8a96;margin-right:-12px}
+.h-row .rank{scroll-snap-align:start}.h-row .rank .card{z-index:1;scroll-snap-align:none}
+
+.banner{display:flex;justify-content:space-between;align-items:center;padding:18px;border-radius:12px;margin-bottom:12px}.banner h2{margin:0;font:30px var(--logo);letter-spacing:2px}.banner b{font-size:34px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px}.tile{position:relative;overflow:hidden;min-height:78px;padding:12px;border-radius:10px;background:var(--card);border:1px solid var(--line);text-align:left;font-weight:700}
+.tile small{display:block;color:#ffffffb0}.tile em{position:absolute;right:4px;bottom:-4px;font-size:38px;font-style:normal;transform:rotate(-10deg)}
 #moreBtn{width:100%;margin-top:18px}
-.detail-top{position:relative;isolation:isolate}.detail-top::before{content:"";position:absolute;inset:-12px;z-index:-1;background:var(--bg-img) center/cover;filter:blur(24px);opacity:.3}
-.info{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0;font-size:13px}.info dt{color:var(--muted)}.info dd{margin:0}
-body{background:#0c1024}
-.top{display:flex;gap:8px;align-items:center}.top .gold{padding:11px 14px;border-radius:14px;background:var(--accent);color:#1b1305;font-weight:700}
-.top .round{margin-left:auto;border-radius:14px}.heart{width:44px;height:42px;border-radius:14px;background:#f0306a;font-size:20px}
-.sub{color:var(--muted);font-size:12px;margin:6px 0}
-#randomBtn{position:absolute;right:8px;width:36px;height:36px;border-radius:10px;background:var(--accent)}.clear-x{right:52px}.search-box input{padding-right:84px}.search-box{background:#0c1024}
-.hseg{display:flex;background:#ffffff0f;border-radius:14px;padding:4px;margin-bottom:12px}.hseg button{flex:1;padding:8px;border-radius:11px;font-weight:700;font-size:13px;color:var(--muted)}.hseg .active{background:#fff6dc;color:#14100a}
-.slide{display:flex;align-items:center;gap:12px;padding:16px;aspect-ratio:auto;min-height:210px;isolation:isolate;background:#1a2040}
-.slide::before{content:"";position:absolute;inset:-20px;z-index:-1;background:var(--bg-img) center/cover;filter:blur(18px) brightness(.4)}
-.slide div{position:static;flex:1;min-width:0;padding:0;background:none}.slide img{position:static;width:118px;height:176px;border-radius:12px;flex:none}.slide h2{font-size:19px}
-.col-card{flex:0 0 230px;background:none}.col-thumbs{grid-template-columns:repeat(4,1fr);height:104px;border-radius:16px;overflow:hidden;background:var(--card);margin-bottom:8px}.col-thumbs i{display:grid;place-items:center;font-style:normal;font-size:24px}
-.col-card strong,.col-card small{display:block}.col-card small{color:var(--muted)}
-#rows .h-row .card{flex-basis:132px}
-.land{flex:0 0 96px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border-radius:16px;background:var(--card);font-size:12px;font-weight:600}.land span{font-size:30px}.land small{color:var(--muted)}
 
-/* ===== Reference-inspired mobile cinema UI ===== */
-:root{
- --bg:#100b1d;--card:#1b1530;--line:#ffffff16;--ink:#f7f3ff;
- --muted:#a69bbd;--accent:#ffc83d;--red:#f04478;
- --head:Onest,system-ui,sans-serif;
-}
-html{background:#100b1d}
-body{background:radial-gradient(ellipse at 50% -15%,#282044 0%,#100b1d 52%);color:var(--ink);font-size:13px;padding-bottom:calc(76px + var(--safe))}
-.app{max-width:760px;padding:12px 12px 30px}
-.top{position:sticky;top:0;z-index:45;padding:2px 0 8px;background:linear-gradient(#100b1d 82%,transparent);gap:7px}
-.top .gold{height:38px;padding:0 12px;border-radius:11px;background:#1888ed;color:white;font-size:12px;white-space:nowrap}
-.top .round{height:38px;width:38px;background:#252039;border-radius:11px}
-.heart{height:38px;width:40px;border-radius:11px}
-.sub{font-size:10px;margin:0 0 8px 2px;color:#958ba9}
-.search-box{position:relative;top:auto;background:transparent;padding:4px 0 10px}
-.search-box input{height:42px;border:1px solid #ffffff12;border-radius:11px;background:#211b34;font-size:13px;padding-left:38px}
-.search-ico{left:12px;font-size:13px}
-#randomBtn{height:32px;width:32px;right:6px;top:9px;border-radius:9px}
-.quick{gap:9px;margin:0 -12px 12px;padding:0 12px 5px}
-.quick button{flex:0 0 57px;font-size:10px;color:#d9d2e5;gap:4px}
-.quick span{width:43px;height:43px;border-radius:13px;font-size:21px;background:linear-gradient(145deg,#39305a,#242039)!important;border:1px solid #ffffff10}
-.quick .on span{border:2px solid var(--accent);box-shadow:0 0 0 2px #ffc83d20}
-.hseg{background:#211a34;border-radius:12px;padding:3px;margin:2px 0 12px}
-.hseg button{padding:8px 4px;font-size:11px;color:#b9b0ca}
-.hseg .active{background:#ffc83d;color:#20172a}
-.slide{min-height:174px;padding:12px;border-radius:17px;background:#211a35;border:1px solid #ffffff0c}
-.slide::before{opacity:.22;filter:blur(24px) brightness(.32)}
-.slide img{width:94px;height:142px;border-radius:10px;object-fit:cover}
-.slide div{gap:2px}
-.slide h2{font-size:16px;line-height:1.25;margin:5px 0}
-.slide small{font-size:10px;color:#c2b9d1;margin-bottom:8px}
-.spot-tag{font-size:10px;color:#ffc83d}
-.pill.gold{background:#ffc83d;color:#21182b}
-.slide .pill{font-size:11px;min-height:31px;padding:6px 11px;border-radius:10px}
-.dots{margin:7px 0 13px}
-.sec-head{margin:18px 0 9px}
-.sec-head h3{font:700 14px Onest,system-ui,sans-serif}
-.sec-head span,.sec-head .more{font-size:10px}
-.h-row{gap:8px;margin:0 -12px;padding:0 12px 5px}
-.col-card{flex-basis:174px;background:transparent}
-.col-thumbs{height:82px;gap:2px;border-radius:12px;overflow:hidden;background:#211a35}
-.col-thumbs i{background:#211a35;color:#d4c8e8}
-.col-card strong{font-size:11px}.col-card small{font-size:9px}
-#rows .h-row .card{flex-basis:104px}
-.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 9px}
-@media(min-width:560px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(min-width:760px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
-.poster-box{border-radius:10px;background:#241c39}
-.poster-box::before{background:linear-gradient(145deg,#342653,#1d172d);font-size:11px}
-.badge{font:700 10px Onest,system-ui,sans-serif;border-radius:0 6px 0 0}
-.card-title{font-size:11px;line-height:1.3;margin-top:6px}
-.card-sub{font-size:9px}
-.land{flex-basis:78px;padding:9px 4px;border-radius:12px;background:#211a35;font-size:10px}
-.land span{font-size:23px}.land small{font-size:9px}
-.tiles{gap:8px}.tile{border-radius:12px;min-height:68px;font-size:12px}
-.bnav{background:rgba(19,13,31,.97);border-top:1px solid #ffffff12;backdrop-filter:blur(14px);padding:7px 9px calc(7px + var(--safe))}
-.bnav button{font-size:10px;gap:3px;color:#9b91ae}
-.bnav button.active{color:#ffc83d}
-.bnav svg{width:19px;height:19px}
-.sheet{background:#1a142c;border:1px solid #ffffff12}
-.toast{background:#ffc83d;color:#20172a}
-.splash{background:radial-gradient(circle at 50% 32%,#30234e,#100b1d 72%)}
-@media(prefers-reduced-motion:reduce){.quick span,.slide,.card{transition:none}}
+/* kino oynasi */
+.modal{position:fixed;inset:0;z-index:80;display:none;background:#000d}.modal.open{display:flex}
+.sheet{width:100%;max-width:640px;margin:auto auto 0;max-height:94vh;overflow-y:auto;overflow-x:hidden;border-radius:18px 18px 0 0;background:#121217;padding:12px 16px calc(24px + var(--safe));animation:up .3s cubic-bezier(.2,.8,.25,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.detail-top{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:6px 0}
+.detail-top::before{content:"";position:absolute;inset:-60px -40px -10px;z-index:-2;background:var(--bg-img) center/cover;filter:blur(30px) brightness(.55)}
+.detail-top::after{content:"";position:absolute;inset:40% -16px 0;z-index:-1;background:linear-gradient(transparent,#121217)}
+.detail-top>img{width:min(52vw,210px);aspect-ratio:2/3;object-fit:cover;border-radius:10px;box-shadow:0 16px 36px #000b}
+.detail-top>img.wide-img{width:100%;aspect-ratio:16/9;object-fit:contain}
+.detail-top h3{font-size:22px!important;font-weight:800}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.actions .gold{grid-column:1/-1;min-height:46px;font-size:15px}
+.chips-row{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}.tag{padding:3px 9px;border-radius:5px;background:#ffffff14;font-size:11px}
+.info{display:grid;grid-template-columns:80px 1fr;gap:6px 10px;margin:14px 0;font-size:12px}.info dt{color:var(--muted)}.info dd{margin:0;font-weight:600}
+.range-tabs{display:flex;gap:8px;overflow-x:auto;margin:8px 0}.ep-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-bottom:10px}
+.ep{height:42px;border-radius:7px;background:#ffffff14;font-weight:700}.ep.watched{box-shadow:inset 0 -3px var(--red)}
+.settings-list{display:flex;flex-direction:column;gap:9px;margin:12px 0 16px}.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-radius:10px;background:var(--card)}
+.set-row strong,.set-row small{display:block}.set-row small{color:var(--muted);font-size:11px}.set-toggle{min-width:52px;height:30px;border-radius:99px;background:#ffffff1f;font-weight:700;font-size:11px}.set-toggle.on{background:var(--red)}
 
-
-/* Complete reference-matched interface polish */
-:root{--bg:#100b1d;--card:#1d1730;--line:#ffffff17;--ink:#f7f3ff;--muted:#a69bbd;--accent:#ffc83d}
-body{background:#100b1d;color:var(--ink)}
-.app{padding-top:12px}
-.top{display:flex;align-items:center;gap:7px;overflow-x:auto;scrollbar-width:none}
-.top .gold{flex:0 0 auto}
-.top .heart{flex:0 0 40px;background:#f04478;color:white;border-radius:11px}
-.sub{font-size:11px;color:#9c93ad}
-.search-box{background:transparent}
-.search-box input{background:#1c162d;border:1px solid #ffffff14;border-radius:13px}
-.quick{padding-bottom:7px}
-.quick button{min-width:58px;flex:0 0 58px;display:flex;flex-direction:column;align-items:center;gap:5px;white-space:normal;text-align:center}
-.quick span{display:grid;place-items:center;width:52px;height:52px;border-radius:17px;font-size:24px;background:linear-gradient(145deg,#3b2c61,#241c3c)!important;box-shadow:0 5px 14px #0003}
-.quick button:nth-child(4n+1) span{background:linear-gradient(145deg,#238fea,#1263b5)!important}
-.quick button:nth-child(4n+2) span{background:linear-gradient(145deg,#ff704f,#c83b31)!important}
-.quick button:nth-child(4n+3) span{background:linear-gradient(145deg,#36b8e8,#1679b7)!important}
-.quick button:nth-child(4n) span{background:linear-gradient(145deg,#d99b35,#8b5615)!important}
-.quick .on span{outline:2px solid var(--accent);outline-offset:3px}
-.hseg{background:#211a34}
-.slide{background:#211a35;border:1px solid #ffffff12}
-.slide img{box-shadow:0 8px 24px #0008}
-.sec-head{margin:23px 0 11px}
-.sec-head h3{font-size:16px;font-weight:800;letter-spacing:-.3px}
-.more{color:#eabf43}
-.country-row{display:flex;gap:9px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
-.country-row .land{flex:0 0 104px;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid #ffffff0b;background:#211a35}
-.country-row .land span{font-size:25px}
-.country-row .land b{font-size:11px}
-.country-row .land small{font-size:9px}
-.collection-row .col-card{flex:0 0 174px;padding:0 0 9px;text-align:left;border:0;color:var(--ink)}
-.collection-row .col-thumbs{height:106px;border-radius:13px;background:#211a35}
-.collection-row .col-thumbs img{border-radius:5px}
-.collection-row .col-card strong{display:block;margin:8px 3px 1px;font-size:12px}
-.collection-row .col-card small{display:block;margin:0 3px;color:var(--muted);font-size:10px}
-.h-row{scrollbar-width:none}
-.h-row .card{flex:0 0 112px}
-.poster-box{border:1px solid #ffffff0b;background:linear-gradient(145deg,#39285f,#1d1730)}
-.card-title{font-size:12px;line-height:1.35}
-.card-sub{font-size:10px}
-.grid{gap:17px 10px}
-.banner{border-radius:16px;padding:18px;margin:8px 0 15px;min-height:86px;display:flex;align-items:center;justify-content:space-between}
-.banner h2{margin:0;font:700 18px Onest,sans-serif}
-.banner b{font-size:30px}
-.cat-strip,.extra{padding-bottom:5px}
-.cat-item{border:1px solid #ffffff10;background:#211a35;color:#e7e0f2}
-.cat-item.active{background:var(--accent);color:#20172a;border-color:var(--accent)}
-.tiles .tile{border:1px solid #ffffff12;box-shadow:0 7px 18px #0002}
-.empty-shelf{color:var(--muted);padding:8px 2px;font-size:12px}
-.sheet{background:#1b1530;color:var(--ink);border:1px solid #ffffff16}
-.sheet .pill{background:#ffffff12}
-.sheet .pill.gold{background:var(--accent);color:#21182b}
-.detail-top img{box-shadow:0 8px 24px #0005}
-.info{display:grid;grid-template-columns:85px 1fr;gap:7px 10px;margin:14px 0;font-size:12px}
-.info dt{color:var(--muted)}.info dd{margin:0;font-weight:600}
-.ep{background:#2a2142;color:var(--ink)}
-.ep.watched{background:#493918;color:var(--accent)}
-.toast{background:var(--accent);color:#21182b}
-.bnav{display:flex;justify-content:space-around;gap:4px;background:rgba(17,12,29,.97);border-top:1px solid #ffffff15;backdrop-filter:blur(16px);padding:7px 10px calc(7px + var(--safe))}
-.bnav button{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:none;padding:5px 12px;color:#9b91ae;font-size:11px}
-.bnav button span{font-size:21px;line-height:1.1}
-.bnav button.active{background:#ffc83d18;color:var(--accent)}
-@media(min-width:760px){.app{max-width:900px}.h-row .card{flex-basis:132px}.collection-row .col-card{flex-basis:190px}}
-
-/* 1-blok (#spotlight): rasm kichik to'rtburchak ichida (2-videodagidek) */
-.spotlight{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0;min-height:0;background:none;touch-action:pan-x}
-.slide{display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;aspect-ratio:auto;min-height:178px;border-radius:18px;isolation:isolate;background:#1e1832;border:1px solid #ffffff12;overflow:hidden;position:relative;flex:0 0 100%;scroll-snap-align:center}
-.slide::before{content:"";position:absolute;inset:-20px;z-index:-1;background:var(--bg-img) center/cover;filter:blur(22px) brightness(.32);opacity:.45}
-.slide div{position:static;flex:1;min-width:0;padding:0;background:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-.slide h2{font-size:16px;line-height:1.25;margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.slide small{font-size:11px;color:#c9c1d9;margin-bottom:8px}
-.slide .pill{font-size:11px;min-height:32px;padding:6px 12px;border-radius:10px}
-.slide-poster{flex:0 0 92px;width:92px;height:136px;border-radius:12px;overflow:hidden;background:linear-gradient(145deg,#342653,#1d172d);box-shadow:0 8px 20px #0009;display:grid;place-items:center}
-.slide-poster img{position:static;width:100%;height:100%;object-fit:cover;display:block;border-radius:12px}
-
-/* Pastdagi qatorlar: avto-qimirlamasin, faqat qo'lda silliq surilsin */
-#rows .h-row,
-#rows .country-row,
-#rows .collection-row {
-  scroll-behavior: smooth;
-  scroll-snap-type: x proximity;
-  -webkit-overflow-scrolling: touch;
-  animation: none !important;
-}
-
-
-/* === Book-style polish + Compact Settings + Animated Splash === */
-.splash{
-  background:
-    radial-gradient(circle at 50% 25%, rgba(255,200,61,.16), transparent 45%),
-    radial-gradient(circle at 50% 35%, #2b1d55, #0b0814 78%);
-}
-.xtree{
-  animation: floatTree 3.2s ease-in-out infinite;
-}
-@keyframes floatTree{
-  0%,100%{transform:translateY(0) scale(1)}
-  50%{transform:translateY(-8px) scale(1.03)}
-}
-.skip-btn{
-  margin-top:8px;
-  min-width:210px;
-  padding:13px 22px;
-  border-radius:16px;
-  background:linear-gradient(135deg, rgba(255,200,61,.22), rgba(255,255,255,.08));
-  border:1px solid rgba(255,200,61,.45);
-  color:#fff6dc;
-  font-weight:700;
-  font-size:14px;
-  box-shadow:0 10px 26px rgba(0,0,0,.35);
-  transition:transform .15s ease, background .2s ease;
-}
-.skip-btn:active{transform:scale(.97)}
-
-/* Kitob varag'idek yumshoq ochilish */
-.modal.open .sheet{
-  animation: pageTurn .28s cubic-bezier(.22,.85,.36,1) both;
-  transform-origin:bottom center;
-  box-shadow:0 -18px 44px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.14);
-}
-@keyframes pageTurn{
-  from{opacity:0;transform:translateY(28px) rotateX(8deg)}
-  to{opacity:1;transform:translateY(0) rotateX(0)}
-}
-
-/* Sozlamalar oynasi */
-.settings-list{display:flex;flex-direction:column;gap:10px;margin:12px 0 16px}
-.set-row{
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:12px 14px;border-radius:14px;background:#251e3d;border:1px solid #ffffff14;
-}
-.set-row strong{display:block;font-size:13px}
-.set-row small{display:block;color:var(--muted);font-size:11px}
-.set-toggle{
-  min-width:52px;height:30px;border-radius:99px;padding:0 10px;
-  background:#ffffff1f;font-weight:700;font-size:11px;
-}
-.set-toggle.on{background:var(--accent);color:#1b1305}
-
-/* Ixcham rejim (joy tejash) */
-body.compact .sec-head{margin:14px 0 7px}
-body.compact .grid{gap:11px 8px}
-body.compact .card-title{font-size:10px}
-body.compact .country-row .land{min-height:76px}
-
-/* Kichik rasm ramkalari (2-videodagidek toza) */
-.poster-box{
-  border-radius:12px;
-  border:1px solid rgba(255,255,255,.12);
-  box-shadow:0 8px 18px rgba(0,0,0,.38);
-}
-body.no-badges .badge,
-body.no-badges .q,
-body.no-badges .star{display:none}
-
+.toast{position:fixed;left:16px;right:16px;bottom:calc(80px + var(--safe));z-index:120;padding:12px;border-radius:10px;background:var(--ink);color:#000;text-align:center;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}.toast.show{opacity:1}
+.bnav{position:fixed;inset:auto 0 0;z-index:60;display:flex;justify-content:space-around;background:#0a0a0df2;border-top:1px solid var(--line);padding:6px 8px calc(6px + var(--safe))}
+.bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;color:#75757f;font-size:10px;font-weight:600}.bnav button span{font-size:20px}.bnav button.active{color:var(--ink)}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.4}
+body.compact .grid{gap:10px 7px}body.compact .h-row .card{flex-basis:104px}body.compact .sec-head{margin:14px 0 7px}
+body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
   <div id="splash" class="splash">
-    <div id="xtree" class="xtree"><b>★</b></div>
-    <h1>Tarjima Kinolar</h1>
+    <div class="logo-big"><i>T</i><i>K</i></div>
+    <h1>TARJIMA KINOLAR</h1>
     <p id="hello">Bugun nima tomosha qilamiz?</p>
-    <div class="bar"><i></i></div>
-    <button id="skipSplash" class="skip-btn" type="button">O‘tkazib yuborish</button>
+    <button id="skipSplash" class="skip-btn" type="button">▶ Kirish</button>
   </div>
-  <script>
-    (() => {
-      const t = document.getElementById("xtree"), c = ["#ff5a67","#ffc83d","#4ade80","#60a5fa","#e879f9"];
-      for (let row = 1, n = 0; row <= 9; row++) for (let k = 0; k < row; k++, n++)
-        t.insertAdjacentHTML("beforeend", `<i style="left:${110 + (k - (row-1)/2) * 22}px;top:${30 + row * 18}px;--c:${c[n % 5]};animation-delay:-${(n % 7) / 5}s"></i>`);
-      const hr = new Date().getHours();
-      document.getElementById("hello").textContent = (hr < 5 ? "Xayrli tun" : hr < 11 ? "Xayrli tong" : hr < 18 ? "Xayrli kun" : "Xayrli kech") + "! Bugun nima tomosha qilamiz?";
-    })();
-  </script>
-
   <div class="app">
     <div class="top">
-      <button class="gold" data-go="genres">☰ Bo‘limlar</button>
-      <button class="gold" data-go="movies">🎬 Kinolar</button>
+      <span class="brand"><b>TK</b>TARJIMA KINOLAR</span>
       <button class="round" id="musicToggleBtn" aria-label="Musiqa" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></button>
-      <button class="heart" data-go="saved" aria-label="Saqlanganlar">♥</button>
       <button class="round" id="settingsBtn" type="button" aria-label="Sozlamalar">⚙️</button>
     </div>
-    <div class="sub">Posterini bosing, kino botga keladi</div>
-    <audio id="bgMusic" src="./music.mp3" loop preload="none"></audio>
+    <audio id="bgMusic" src="./music.mp3" loop preload="auto"></audio>
 
     <div class="search-box">
       <span class="search-ico">🔍</span>
@@ -366,7 +141,6 @@ body.no-badges .star{display:none}
 
     <nav class="quick" id="quick"></nav>
     <div id="home">
-      <div class="hseg"><button data-home="all" class="active">Hammasi</button><button data-home="movie">🎬 Filmlar</button><button data-home="series">📺 Seriallar</button></div>
       <div id="spotlight" class="spotlight"></div><div id="dots" class="dots"></div>
       <div id="rows"></div>
     </div>
@@ -414,8 +188,6 @@ body.no-badges .star{display:none}
     const toast = msg => { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2600); };
 
     function hideSplash(){ document.getElementById("splash").classList.add("hide"); }
-    document.getElementById("skipSplash").onclick = hideSplash;
-    setTimeout(hideSplash, 4000);
 
     async function syncServer(payload){
       if (!initData) return;
@@ -428,9 +200,13 @@ body.no-badges .star{display:none}
       } catch {}
     }
 
+    // Mini App yopiladi va foydalanuvchi to'g'ridan-to'g'ri bot chatiga qaytadi
+    function closeApp(){ if (initData && tg?.close) tg.close(); }
+
     function fallbackDeepLink(code, part){
       const url = `https://t.me/${BOT_USERNAME}?start=movie_${encodeURIComponent(code)}${part > 1 ? "_p" + part : ""}`;
-      if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank");
+      if (tg?.openTelegramLink) { tg.openTelegramLink(url); setTimeout(closeApp, 300); }
+      else window.open(url, "_blank");
     }
 
     async function sendToBot(code, part = 1){
@@ -440,9 +216,7 @@ body.no-badges .star{display:none}
       const mark = () => {
         watched[key] = [...new Set([...(watched[key] || []), part])];
         localStorage.setItem("watched_eps", JSON.stringify(watched));
-        if (document.getElementById("modal").classList.contains("open")) openDetail(key, false);
       };
-      toast("Yuborilmoqda…");
 
       if (initData) {
         try {
@@ -453,15 +227,16 @@ body.no-badges .star{display:none}
           });
           const d = await r.json();
           if (r.ok && d.ok) {
-            mark(); sending = false;
-            toast("✅ Kino botga yuborildi — chatni oching");
+            mark(); tg.HapticFeedback?.notificationOccurred("success");
+            closeApp(); sending = false;
             return;
           }
+          if (r.status === 429) { sending = false; toast("Biroz kuting va qayta bosing"); return; }
         } catch {}
       }
-      sending = false; mark();
+      // obuna/VIP kerak yoki server javob bermadi: botning o'zi hal qiladi
+      sending = false;
       fallbackDeepLink(code, part);
-      toast("✈ Bot ochildi — kino yuboriladi");
     }
 
     function renderSpotlight(){
@@ -469,9 +244,10 @@ body.no-badges .star{display:none}
       const box = document.getElementById("spotlight"), dots = document.getElementById("dots");
       box.innerHTML = top.map((m,i) => {
         const p = m.poster_url || defaultPoster;
-        return `<article class="slide" data-open="${esc(m.code)}" style="${p?`--bg-img:url('${esc(p)}')`:""}"><div>
-          <span class="spot-tag">🏆 ${i ? "Haftaning TOPi №" + (i+1) : "Haftaning TOPi"}</span><h2>${esc(m.name)}</h2><small>${esc([m.year, m.genre, m.rating && "★ " + m.rating].filter(Boolean).join(" · "))}</small>
-          <button class="pill gold" data-quick="${esc(m.code)}">📥 Botga yuborish</button></div><div class="slide-poster">${p?`<img src="${esc(p)}" alt="" onerror="this.remove()">`:`<span>🎬</span>`}</div></article>`;
+        return `<article class="slide" data-open="${esc(m.code)}" style="${p?`--bg-img:url('${esc(p)}')`:""}">
+          <div class="slide-poster">${p?`<img src="${esc(p)}" alt="" onerror="this.remove()">`:`<span>🎬</span>`}</div>
+          <div class="slide-info"><span class="spot-tag">🏆 HAFTANING TOPI №${i+1}</span><h2>${esc(m.name)}</h2><small>${esc([m.year, m.genre, m.rating && "★ " + m.rating].filter(Boolean).join(" · "))}</small>
+          <button class="pill gold" data-quick="${esc(m.code)}">▶ Tomosha qilish</button></div></article>`;
       }).join("");
       const mark = n => dots.innerHTML = top.map((_,i) => `<span class="dot ${i===n?"active":""}"></span>`).join("");
       mark(0);
@@ -543,29 +319,24 @@ body.no-badges .star{display:none}
       show("browse");
     }
 
-    function renderQuick(page, value){
-      const items = [["home","🏠","Asosiy"],["popular","🔥","Ommabop"],["new","🆕","Yangi"],["genres","📚","To‘plamlar"],["series","📺","Seriallar"],["countries","🌍","Davlatlar"],
-        ...GENRES.map((g,i) => ["genre",ICONS[i],g]).filter(x => x[2] !== "Serial"),
-        ["all","📂","Barchasi"]];
-      document.getElementById("quick").innerHTML = items.map(([p,icon,label],i) => `<button class="${p===page && (p!=="genre" || label===value)?"on":""}" data-go="${p}" data-value="${p==="genre"?label:""}"><span style="background:${COLORS[i%6]}">${icon}</span>${label}</button>`).join("");
+    function renderQuick(page){
+      const items = [["home","Asosiy"],["movies","Filmlar"],["series","Seriallar"],["popular","Ommabop"],["genres","Janrlar"],["countries","Davlatlar"]];
+      document.getElementById("quick").innerHTML = items.map(([p,label]) => `<button class="${p===page?"on":""}" data-go="${p}">${label}</button>`).join("");
     }
 
     let homeMedia = "all";
     function renderHome(){
-      const list = movies.filter(m => homeMedia === "all" || isSeries(m) === (homeMedia === "series"));
-      const sorted = key => [...list].sort((a,b) => Number(b[key]||0) - Number(a[key]||0) || Number(b.views||0) - Number(a.views||0));
-      const head = (title, page, value = "") => `<div class="sec-head"><h3>${title}</h3><button class="more" data-go="${page}" ${value?`data-value="${esc(value)}"`:""}>Hammasi ›</button></div>`;
-      const cols = GENRES.filter(g => g !== "Serial").map(g => [g, list.filter(m => hasGenre(m,g))]).filter(x => x[1].length).sort((a,b) => b[1].length - a[1].length);
-      const countries = landNames().filter(c => inLand(c) > 0).slice(0,18);
-      const latest = [...list].sort((a,b) => Number(b.latest_id||b.code||0) - Number(a.latest_id||a.code||0)).slice(0,18);
-      const top = sorted("week").slice(0,12);
-      const shelf = (items, empty, cls = "static-row") => items.length ? `<div class="h-row ${cls}">${items.map(card).join("")}</div>` : `<p class="empty-shelf">${empty}</p>`;
-      document.querySelectorAll(".hseg button").forEach(b => b.classList.toggle("active", b.dataset.home === homeMedia));
-      document.getElementById("rows").innerHTML =
-        (cols.length ? head("📚 Kolleksiyalar","genres") + `<div class="h-row collection-row">${cols.slice(0,16).map(([g,l]) => `<button class="col-card" data-go="genre" data-value="${esc(g)}"><div class="col-thumbs">${[0,1,2,3].map(i => l[i]?.poster_url ? `<img src="${esc(l[i].poster_url)}" loading="lazy" onerror="this.remove()">` : `<i>${ICONS[GENRES.indexOf(g)]||"🎬"}</i>`).join("")}</div><strong>${esc(g)}</strong><small>${l.length} ta kino</small></button>`).join("")}</div>` : "") +
-        head("🔥 Haftaning TOPi","popular") + shelf(top,"TOP ro‘yxatida hozircha kino yo‘q.","smooth-row") +
-        (countries.length ? head("🌍 Davlatlar","countries") + `<div class="country-row">${countries.map(c => `<button class="land" data-go="country" data-value="${esc(c)}"><span>${flag(c)}</span><b>${esc(c)}</b><small>${inLand(c)} ta kino</small></button>`).join("")}</div>` : "") +
-        head("🆕 Eng oxirgi chiqqanlar","new") + `<div class="grid">${sorted("latest_id").slice(0,24).map(card).join("")}</div>`;
+      const sorted = key => [...movies].sort((a,b) => Number(b[key]||0) - Number(a[key]||0) || Number(b.views||0) - Number(a.views||0));
+      const head = (title, page, value = "") => `<div class="sec-head"><h3>${esc(title)}</h3><button class="more" data-go="${page}" data-value="${esc(value)}">Hammasi ›</button></div>`;
+      const row = items => `<div class="h-row">${items.map(card).join("")}</div>`;
+      const series = sorted("latest_id").filter(isSeries);
+      const genres = GENRES.filter(g => g !== "Serial").map(g => [g, sorted("latest_id").filter(m => hasGenre(m,g))])
+        .filter(x => x[1].length > 1).sort((a,b) => b[1].length - a[1].length).slice(0,6);
+      document.getElementById("rows").innerHTML = !movies.length ? "" :
+        head("Top 10","popular") + `<div class="h-row ranked">${sorted("week").slice(0,10).map((m,i) => `<div class="rank"><b>${i+1}</b>${card(m)}</div>`).join("")}</div>` +
+        head("Yangi qo‘shilganlar","new") + row(sorted("latest_id").slice(0,15)) +
+        (series.length ? head("Seriallar","series") + row(series.slice(0,15)) : "") +
+        genres.map(([g,l]) => head(g,"genre",g) + row(l.slice(0,15))).join("");
     }
 
     function getFiltered(){
@@ -641,8 +412,8 @@ body.no-badges .star{display:none}
             <div style="font-size:12px;color:var(--muted)">👁 ${m.views||0} ko‘rish • ${parts} qism</div>
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
-          <button class="pill gold" data-send-code="${esc(m.code)}" data-part="1">✈ Telegram’ga yuborish</button>
+        <div class="actions">
+          <button class="pill gold" data-send-code="${esc(m.code)}" data-part="1">▶ Tomosha qilish</button>
           <button class="pill" data-fav-code="${esc(m.code)}">${isSaved?"♥ Saqlangan":"♡ Saqlash"}</button>
           <button class="pill" data-share-code="${esc(m.code)}" data-share-name="${esc(m.name)}">↗ Ulashish</button>
         </div>
@@ -659,6 +430,7 @@ body.no-badges .star{display:none}
       const like = first ? movies.filter(x => x.code !== m.code && norm(x.genre).includes(first)).slice(0,10) : [];
       if (like.length) document.getElementById("sheet").insertAdjacentHTML?.("beforeend", `<div class="sec-head"><h3>O‘xshash kinolar</h3></div><div class="h-row">${like.map(card).join("")}</div>`);
       document.getElementById("modal").classList.add("open");
+      if (resetRange) document.getElementById("sheet").scrollTop = 0;
       if (m.caption === undefined) fetch(`/api/movies/${encodeURIComponent(m.code)}`).then(r => r.json()).then(d => {
         m.caption = d.movie?.caption || "";
         const p = document.querySelector("#sheet p[data-desc]");
@@ -710,17 +482,35 @@ body.no-badges .star{display:none}
     });
 
     const audio = document.getElementById("bgMusic"), mBtn = document.getElementById("musicToggleBtn");
+    const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} };
+    audio.volume = .5;
+    audio.onplay = () => mBtn.setAttribute("aria-pressed", "true");
+    audio.onpause = () => mBtn.setAttribute("aria-pressed", "false");
+    const startMusic = () => store("music") === "off" ? Promise.reject() : audio.play();
     mBtn.onclick = () => {
-      const done = on => mBtn.setAttribute("aria-pressed", on);
-      if (audio.paused) audio.play().then(() => done(true)).catch(() => toast("Musiqa ijro etilmadi"));
-      else { audio.pause(); done(false); }
+      if (audio.paused) { store("music", "on"); audio.play().catch(() => toast("Musiqa ijro etilmadi")); }
+      else { store("music", "off"); audio.pause(); }
     };
+    // Telefon ruxsat bersa musiqa darhol boshlanadi; bo'lmasa "Kirish" yoki birinchi bosishda
+    startMusic().then(() => setTimeout(hideSplash, 2800)).catch(() => {});
+    document.getElementById("skipSplash").onclick = () => { startMusic().catch(() => {}); hideSplash(); };
+    document.addEventListener("click", e => { if (audio.paused && !e.target.closest("#musicToggleBtn")) startMusic().catch(() => {}); }, { once: true });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) audio.pause(); else startMusic().catch(() => {}); });
+
+    // yotiq rasmlarni kesmasdan ko'rsatish
+    document.addEventListener("load", e => {
+      const img = e.target;
+      if (img.tagName !== "IMG" || img.naturalWidth <= img.naturalHeight * 1.1) return;
+      const box = img.closest(".poster-box, .slide-poster");
+      if (box) { box.classList.add("wide"); box.style.setProperty("--wide-img", `url("${img.src}")`); }
+      else if (img.closest(".detail-top")) img.classList.add("wide-img");
+    }, true);
 
     document.querySelector(".seg").onclick = e => { const b = e.target.closest("[data-media]"); if(!b) return; activeMedia = b.dataset.media; renderAll(); };
     document.querySelectorAll(".bnav [data-tab]").forEach(b => b.onclick = () => go(b.dataset.tab));
     document.getElementById("randomBtn").onclick = () => { if(!movies.length) return; openDetail(movies[Math.floor(Math.random()*movies.length)].code); };
     const qEl = document.getElementById("q"), clr = document.getElementById("clearQ");
-    qEl.oninput = () => { clr.classList.toggle("show", !!qEl.value); if (document.getElementById("list").hidden) { activeCat = activeCountry = ""; activeMedia = "all"; } renderAll(); show("list"); };
+    qEl.oninput = () => { clr.classList.toggle("show", !!qEl.value); if (document.getElementById("list").hidden) { document.getElementById("banner").innerHTML = ""; activeTab = "all"; activeCat = activeCountry = ""; activeMedia = "all"; } renderAll(); show("list"); };
     clr.onclick = () => { qEl.value=""; clr.classList.remove("show"); renderAll(); };
 
     if (new Date().getMonth() === 11 || new Date().getMonth() === 0) {
@@ -759,13 +549,14 @@ body.no-badges .star{display:none}
         } catch {}
       }
       try {
-        const res = await fetch("/api/movies?limit=500");
+        const res = await fetch("/api/movies?limit=2000");
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error("api");
         movies = Array.isArray(data.movies) ? data.movies : [];
         defaultPoster = data.default_poster_url || "";
-        renderSpotlight(); go("home"); setTimeout(hideSplash, 1600);
+        renderSpotlight(); go("home");
       } catch {
+        show("list"); hideSplash();
         document.getElementById("catalogCount").textContent = "Xatolik";
         document.getElementById("grid").innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px">API ulanmadi. <button class="pill gold" onclick="init()">Qayta</button></div>`;
       }

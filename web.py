@@ -1,12 +1,12 @@
-import os, re, html, json, hmac, hashlib, time, logging, urllib.request
+import os, re, json, hmac, hashlib, time, logging, urllib.request
 from urllib.parse import urlsplit, parse_qs, unquote, quote
 from database import (
     get_catalog_movies_v2, get_movies, get_movie_part, DEFAULT_POSTER_URL,
     get_channels_by_type, has_join_request, run_sql, update_movie_poster,
-    get_user_favorites, toggle_user_favorite, get_user_watched, mark_user_watched,
+    get_user_favorites, toggle_user_favorite, get_user_watched, mark_user_watched, get_admin_ids,
 )
-from config import BOT_TOKEN
-from keyboards import part_rows
+from config import BOT_TOKEN, ADMIN_ID
+from keyboards import movie_caption, movie_rows
 import vip
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +58,24 @@ def verify_telegram_init_data(init_data: str):
         return user_obj if user_obj.get("id") else None
     except Exception:
         return None
+
+
+_username = ""
+
+
+def bot_username():
+    global _username
+    if not _username:
+        try:
+            with urllib.request.urlopen(f"https://api.telegram.org/bot{BOT_TOKEN}/getMe", timeout=10) as r:
+                _username = json.load(r)["result"].get("username") or ""
+        except Exception:
+            logging.warning("Bot username olinmadi")
+    return _username
+
+
+def is_admin(user_id):
+    return user_id == ADMIN_ID or user_id in get_admin_ids()
 
 
 def is_subscribed(user_id):
@@ -128,14 +146,7 @@ def send_movie_via_bot_api(chat_id: int, code: str, part_num: int = 1):
     m, total = get_movie_part(code, part_index=idx, count_view=True)
     if not m:
         return False, "Kino topilmadi"
-    caption = f"🎬 <b>{html.escape(str(m['name']))}</b>\n🔢 Kod: <code>{html.escape(str(m['code']))}</code>"
-    if total > 1:
-        caption += f" • 🎞 {idx + 1}/{total}-qism"
-    caption += f"\n👁 Ko'rildi: {m['views']} marta"
-    extra = (m.get("caption") or "").strip()
-    if extra and extra != m["name"]:
-        caption += "\n\n" + html.escape(extra[:600])
-
+    caption = movie_caption(m, min(idx, total - 1), total, bot_username())
     base = f"https://api.telegram.org/bot{BOT_TOKEN}"
     m_type, f_id = m["media_type"], m["file_id"]
     if m_type == "video" and f_id:
@@ -154,8 +165,7 @@ def send_movie_via_bot_api(chat_id: int, code: str, part_num: int = 1):
         payload[field] = f_id
         payload["caption"] = caption
 
-    if total > 1:
-        payload["reply_markup"] = {"inline_keyboard": part_rows(m["code"], total, idx)}
+    payload["reply_markup"] = {"inline_keyboard": movie_rows(m["code"], total, min(idx, total - 1), bot_username())}
 
     req = urllib.request.Request(
         f"{base}/{endpoint}",
@@ -260,9 +270,9 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
             part_num = max(1, int(data.get("part") or 1))
             if not code:
                 return 400, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"Code required"}'
-            if not is_subscribed(uid):
+            if not (is_admin(uid) or is_subscribed(uid)):
                 return 403, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"subscribe"}'
-            if vip.is_vip_movie(code) and not vip.is_vip(uid):
+            if vip.is_vip_movie(code) and not (is_admin(uid) or vip.is_vip(uid)):
                 return 403, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"vip"}'
             ok, msg = send_movie_via_bot_api(uid, code, part_num)
             if ok:

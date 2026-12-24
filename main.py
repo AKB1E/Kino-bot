@@ -28,7 +28,7 @@ from config import BOT_TOKEN, ADMIN_ID, REQUIRED_CHANNELS
 from web import respond
 import vip
 from database import extras_init, run_sql, DEFAULT_POSTER_URL
-from keyboards import episodes_rows, part_rows, PER_PAGE
+from keyboards import episodes_rows, movie_caption, movie_rows, PER_PAGE
 from database import mark_user_watched, get_user_watched
 from database import (
     init_database, save_user, get_movies, get_movie_part, get_top_movies,
@@ -352,17 +352,8 @@ async def send_movie_part(update: Update, context: ContextTypes.DEFAULT_TYPE, co
         return
 
     current_idx = min(max(0, int(part_index or 0)), total - 1)
-    caption_lines = [
-        f"🎬 <b>{esc(m['name'])}</b>",
-        f"🔢 Kod: <code>{esc(m['code'])}</code>" + (f" • 🎞 {current_idx + 1}/{total}-qism" if total > 1 else ""),
-        f"👁 Ko'rildi: {m['views']} marta • @{bot_username}",
-    ]
-    extra = (m.get("caption") or "").strip()
-    if extra and extra != m["name"]:
-        caption_lines.append("\n" + esc(extra[:700]))
-    full_caption = "\n".join(caption_lines)
-
-    markup = kb(part_rows(m["code"], total, current_idx, bot_username)) if total > 1 else kb([[{"text": "⭐ Baholash", "callback_data": f"rt:{m['code']}:0"}]])
+    full_caption = movie_caption(m, current_idx, total, bot_username)
+    markup = kb(movie_rows(m["code"], total, current_idx, bot_username))
     if total > 1:
         mark_user_watched(update.effective_user.id, m["code"], current_idx + 1)
 
@@ -520,7 +511,9 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     item["caption"] = description.strip()
 
     try:
-        append_movies_to_db(code, name, [item])
+        known = {p["file_id"] for p in get_movies(code, count_view=False)}
+        if not item["file_id"] or item["file_id"] not in known:
+            append_movies_to_db(code, name, [item])
         if genre or country or year:
             update_movie_info(code, genre, country, year)
 
@@ -840,10 +833,17 @@ async def finish_add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reset_flow(context)
         return END
 
+    parts_count = sum(1 for x in media_list if x["type"] != "photo")
+    if not parts_count:
+        await update.message.reply_text(
+            "❌ Faqat rasm yuborildi (u poster bo'ladi). Video yoki faylni ham yuboring, keyin '✅ Tugatish'.",
+            reply_markup=finish_keyboard())
+        return ADD_MEDIA
+
     save_movies_to_db(code, name, media_list)
     reset_flow(context)
     await update.message.reply_text(
-        f"✅ <code>{esc(code)}</code> kodli kino/serial saqlandi! ({len(media_list)} ta qism)",
+        f"✅ <code>{esc(code)}</code> kodli kino/serial saqlandi! ({parts_count} ta qism)",
         parse_mode="HTML", reply_markup=admin_reply_keyboard(),
     )
     return END
@@ -895,7 +895,7 @@ async def finish_serial_part(update: Update, context: ContextTypes.DEFAULT_TYPE)
     append_movies_to_db(code, name, media_list)
     reset_flow(context)
     await update.message.reply_text(
-        f"✅ <code>{esc(code)}</code> kodli serialga {len(media_list)} ta yangi qism qo'shildi!",
+        f"✅ <code>{esc(code)}</code> kodli serialga {sum(1 for x in media_list if x['type'] != 'photo')} ta yangi qism qo'shildi!",
         parse_mode="HTML", reply_markup=admin_reply_keyboard(),
     )
     return END
@@ -970,7 +970,7 @@ async def receive_delete_code(update: Update, context: ContextTypes.DEFAULT_TYPE
     if deleted:
         await update.message.reply_text(f"✅ <code>{esc(code)}</code> o'chirildi!", parse_mode="HTML", reply_markup=admin_reply_keyboard())
     else:
-        await update.message.reply_text(f"❌ <code>{esc(code)}</code> kodli kino topilmadi.", reply_markup=admin_reply_keyboard())
+        await update.message.reply_text(f"❌ <code>{esc(code)}</code> kodli kino topilmadi.", parse_mode="HTML", reply_markup=admin_reply_keyboard())
     return END
 
 

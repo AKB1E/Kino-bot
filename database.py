@@ -311,7 +311,8 @@ def update_movie_info(code, genre, country, year):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("UPDATE movies SET genre = %s, country = %s, year = %s WHERE code = %s;",
+            cur.execute("UPDATE movies SET genre = COALESCE(NULLIF(%s, ''), genre), "
+                        "country = COALESCE(NULLIF(%s, ''), country), year = COALESCE(%s, year) WHERE code = %s;",
                         (genre, country, year, str(code).strip()))
             updated = cur.rowcount > 0
         conn.commit()
@@ -326,6 +327,11 @@ def delete_movie_from_db(code):
         with conn.cursor() as cur:
             cur.execute("DELETE FROM movies WHERE code = %s;", (str(code).strip(),))
             deleted = cur.rowcount > 0
+            # kod qayta ishlatilganda eski VIP belgisi va baholar o'tib qolmasin
+            for table in ("vip_movies", "ratings", "view_log"):
+                cur.execute("SELECT to_regclass(%s) AS t;", (table,))
+                if cur.fetchone()["t"]:
+                    cur.execute(f"DELETE FROM {table} WHERE code = %s;", (str(code).strip(),))
         conn.commit()
         return deleted
     finally:
@@ -525,7 +531,13 @@ def remove_admin_from_db(user_id):
         
 
 
+_favorites_ready = False
+
+
 def init_favorites_table():
+    global _favorites_ready
+    if _favorites_ready:
+        return
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -549,6 +561,7 @@ def init_favorites_table():
             cur.execute("CREATE INDEX IF NOT EXISTS idx_fav_user ON user_favorites (user_id);")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_hist_user ON user_watch_history (user_id);")
         conn.commit()
+        _favorites_ready = True
     finally:
         conn.close()
 

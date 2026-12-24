@@ -1,5 +1,27 @@
 """Serial klaviaturalari: bot va web app bir xil ko'rinish ishlatadi."""
+import html
+
 PER_PAGE, PER_ROW = 20, 5
+
+
+def movie_caption(m, idx, total, bot_username=""):
+    """Bot va web app yuboradigan kino ostidagi yozuv."""
+    esc = lambda v: html.escape(str(v), quote=False)
+    lines = [
+        f"🎬 <b>{esc(m['name'])}</b>",
+        f"🔢 Kod: <code>{esc(m['code'])}</code>" + (f" • 🎞 {idx + 1}/{total}-qism" if total > 1 else ""),
+        f"👁 Ko'rildi: {m['views']} marta" + (f" • @{bot_username}" if bot_username else ""),
+    ]
+    extra = (m.get("caption") or "").strip()
+    if extra and extra != m["name"]:
+        lines.append("\n" + esc(extra[:700]))
+    return "\n".join(lines)
+
+
+def movie_rows(code, total, idx, bot_username=""):
+    if total > 1:
+        return part_rows(code, total, idx, bot_username)
+    return [[_btn("⭐ Baholash", f"rt:{code}:0")]]
 
 
 def _btn(text, data):
