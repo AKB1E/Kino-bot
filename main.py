@@ -26,6 +26,9 @@ from telegram.ext import (
 
 from config import BOT_TOKEN, ADMIN_ID, REQUIRED_CHANNELS
 from web import respond
+import vip
+from keyboards import episodes_rows, part_rows, PER_PAGE
+from database import mark_user_watched, get_user_watched
 from database import (
     init_database, save_user, get_movies, get_movie_part, get_top_movies,
     save_movies_to_db, append_movies_to_db, update_movie_caption_in_db,
@@ -239,7 +242,7 @@ async def get_not_joined(context: ContextTypes.DEFAULT_TYPE, user_id):
 
 async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE, pending=None):
     user = update.effective_user
-    if is_admin(user.id):
+    if is_admin(user.id) or vip.is_vip(user.id):
         return True
 
     now = time.time()
@@ -272,7 +275,59 @@ async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE,
     return False
 
 
-async def send_movie_part(update: Update, context: ContextTypes.DEFAULT_TYPE, code: str, part_index: int = 0):
+def kb(rows):
+    return InlineKeyboardMarkup([[InlineKeyboardButton(**b) for b in row] for row in rows])
+
+
+async def show_episodes(update, context, code, parts, page=None):
+    """Serial posteri va qismlar ro'yxati."""
+    seen = get_user_watched(update.effective_user.id).get(str(code), [])
+    if page is None:
+        page = (max(seen) - 1) // PER_PAGE if seen else 0
+    head = parts[0]
+    text = f"🎬 <b>{esc(head['name'])}</b>\n🎞 {len(parts)} qism\n\n📂 Qismni tanlang:"
+    markup = kb(episodes_rows(code, len(parts), page, seen))
+    chat_id = update.effective_chat.id
+    poster = (head.get("poster_url") or "").removeprefix("tg:")
+    if poster:
+        try:
+            await context.bot.send_photo(chat_id=chat_id, photo=poster, caption=text, parse_mode="HTML", reply_markup=markup)
+            return
+        except TelegramError as e:
+            logger.warning(f"Poster yuborilmadi ({code}): {e}")
+    await context.bot.send_message(chat_id=chat_id, text=text, parse_mode="HTML", reply_markup=markup)
+
+
+async def episodes_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    if query.data == "noop":
+        await query.answer()
+        return
+    kind, code, page = query.data.split(":", 2)
+    parts = get_movies(code, count_view=False)
+    await query.answer(None if parts else "❌ Kino topilmadi")
+    if not parts:
+        return
+    if kind == "ls":
+        await show_episodes(update, context, code, parts, int(page))
+        return
+    seen = get_user_watched(query.from_user.id).get(code, [])
+    try:
+        await query.edit_message_reply_markup(kb(episodes_rows(code, len(parts), int(page), seen)))
+    except TelegramError:
+        pass
+
+
+async def send_movie_part(update: Update, context: ContextTypes.DEFAULT_TYPE, code: str, part_index: int = 0, explicit: bool = False):
+    locked, uid = vip.is_vip_movie(code), update.effective_user.id
+    if locked and not (is_admin(uid) or vip.is_vip(uid)):
+        await vip.offer(update, context)
+        return
+    if not explicit and not part_index:
+        parts = get_movies(code, count_view=False)
+        if len(parts) > 1:
+            await show_episodes(update, context, code, parts)
+            return
     chat_id = update.effective_chat.id
     bot_username = await get_bot_username(context)
     m, total = get_movie_part(code, part_index=part_index, count_view=True)
@@ -291,21 +346,18 @@ async def send_movie_part(update: Update, context: ContextTypes.DEFAULT_TYPE, co
         caption_lines.append("\n" + esc(extra[:700]))
     full_caption = "\n".join(caption_lines)
 
-    keyboard = []
-    if current_idx + 1 < total:
-        cb = f"part:{m['code']}:{current_idx + 1}"
-        if len(cb.encode("utf-8")) <= 64:
-            keyboard.append([InlineKeyboardButton(f"⏭ Keyingi qism ({current_idx + 2}-qism)", callback_data=cb)])
-    markup = InlineKeyboardMarkup(keyboard) if keyboard else None
+    markup = kb(part_rows(m["code"], total, current_idx, bot_username)) if total > 1 else None
+    if total > 1:
+        mark_user_watched(update.effective_user.id, m["code"], current_idx + 1)
 
     m_type, f_id = m["media_type"], m["file_id"]
     try:
         if m_type == "video":
-            await context.bot.send_video(chat_id=chat_id, video=f_id, caption=full_caption, parse_mode="HTML", reply_markup=markup)
+            await context.bot.send_video(chat_id=chat_id, video=f_id, protect_content=locked, caption=full_caption, parse_mode="HTML", reply_markup=markup)
         elif m_type == "photo":
-            await context.bot.send_photo(chat_id=chat_id, photo=f_id, caption=full_caption, parse_mode="HTML", reply_markup=markup)
+            await context.bot.send_photo(chat_id=chat_id, photo=f_id, protect_content=locked, caption=full_caption, parse_mode="HTML", reply_markup=markup)
         elif m_type == "document":
-            await context.bot.send_document(chat_id=chat_id, document=f_id, caption=full_caption, parse_mode="HTML", reply_markup=markup)
+            await context.bot.send_document(chat_id=chat_id, document=f_id, protect_content=locked, caption=full_caption, parse_mode="HTML", reply_markup=markup)
         else:
             await context.bot.send_message(chat_id=chat_id, text=full_caption, parse_mode="HTML", reply_markup=markup)
     except TelegramError as e:
@@ -323,7 +375,7 @@ async def next_part_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await query.answer("📢 Avval kanalga a'zo bo'ling.")
         return
     await query.answer("⏭ Keyingi qism...")
-    await send_movie_part(update, context, code, idx)
+    await send_movie_part(update, context, code, idx, explicit=True)
 
 
 async def check_sub_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -463,6 +515,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if context.args:
         arg = context.args[0].strip()
+        if arg == "vip":
+            save_user(user)
+            await vip.offer(update, context)
+            return
 
         matched_code = None
         start_part_index = 0
@@ -586,7 +642,7 @@ async def admin_menu_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=admins_menu_markup(is_owner(user_id)),
         )
     elif text == BTN_PREMIUM:
-        await update.message.reply_text("💎 Premium obunachilar bazasi va boshqaruvi shu yerda joylashadi.")
+        await vip.show_panel(update, context)
     elif text == BTN_SETTINGS:
         total_users, total_movies, _, _, _, _ = get_detailed_stats(user_id)
         await update.message.reply_text(
@@ -1555,6 +1611,7 @@ def build_application():
         per_message=False,
     )
     application.add_handler(admin_conv)
+    vip.register(application, is_admin, ADMIN_ID_INT, ADMIN_MENU)
 
     private = filters.UpdateType.MESSAGE & filters.ChatType.PRIVATE
     application.add_handler(CommandHandler("start", start, filters=private))
@@ -1567,6 +1624,7 @@ def build_application():
     application.add_handler(CallbackQueryHandler(movie_stats_callback, pattern=r"^movie_stats$"))
     application.add_handler(CallbackQueryHandler(top_movie_callback, pattern=r"^top_movie:.+$"))
     application.add_handler(CallbackQueryHandler(next_part_callback, pattern=r"^part:[^:]+:\d+$"))
+    application.add_handler(CallbackQueryHandler(episodes_callback, pattern=r"^(noop|(pg|ls):[^:]+:\d+)$"))
     application.add_handler(CallbackQueryHandler(check_sub_callback, pattern=r"^check_sub(:.*)?$"))
 
     application.add_handler(ChatJoinRequestHandler(join_request_handler))

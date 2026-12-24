@@ -6,6 +6,8 @@ from database import (
     get_user_favorites, toggle_user_favorite, get_user_watched, mark_user_watched,
 )
 from config import BOT_TOKEN
+from keyboards import part_rows
+import vip
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 FILES = {
@@ -51,6 +53,8 @@ def verify_telegram_init_data(init_data: str):
 
 def is_subscribed(user_id):
     """Majburiy obunani botdagi kabi tekshiradi (mini app orqali chetlab o'tilmasin)."""
+    if vip.is_vip(user_id):
+        return True
     for ch in get_channels_by_type("sub") + get_channels_by_type("request"):
         ref = str(ch["channel_id"]).strip()
         try:
@@ -110,16 +114,15 @@ def send_movie_via_bot_api(chat_id: int, code: str, part_num: int = 1):
     else:
         endpoint, field = "sendMessage", "text"
 
-    payload = {"chat_id": int(chat_id), "parse_mode": "HTML"}
+    payload = {"chat_id": int(chat_id), "parse_mode": "HTML", "protect_content": vip.is_vip_movie(code)}
     if endpoint == "sendMessage":
         payload["text"] = caption
     else:
         payload[field] = f_id
         payload["caption"] = caption
 
-    nxt = f"part:{m['code']}:{idx + 1}"
-    if idx + 1 < total and len(nxt.encode()) <= 64:
-        payload["reply_markup"] = {"inline_keyboard": [[{"text": f"⏭ Keyingi qism ({idx + 2}-qism)", "callback_data": nxt}]]}
+    if total > 1:
+        payload["reply_markup"] = {"inline_keyboard": part_rows(m["code"], total, idx)}
 
     req = urllib.request.Request(
         f"{base}/{endpoint}",
@@ -154,7 +157,9 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
                 q=one("q"), genre=one("genre"), country=one("country"),
                 section=one("section", "all"), limit=min(int(one("limit", "2000") or 2000), 2000)
             )
+            locked = vip.vip_codes()
             for m in movies:
+                m["vip"] = str(m["code"]) in locked
                 m["poster_url"] = public_poster(m["code"], m.get("poster_url"))
             top = max(movies, key=lambda m: int(m.get("views") or 0), default=None)
             payload = {
@@ -219,6 +224,8 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
                 return 400, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"Code required"}'
             if not is_subscribed(uid):
                 return 403, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"subscribe"}'
+            if vip.is_vip_movie(code) and not vip.is_vip(uid):
+                return 403, {**cors, "Content-Type": "application/json"}, b'{"ok":false,"error":"vip"}'
             ok, msg = send_movie_via_bot_api(uid, code, part_num)
             if ok:
                 mark_user_watched(uid, code, part_num)
