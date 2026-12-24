@@ -27,6 +27,7 @@ from telegram.ext import (
 from config import BOT_TOKEN, ADMIN_ID, REQUIRED_CHANNELS
 from web import respond
 import vip
+from database import extras_init, run_sql, DEFAULT_POSTER_URL
 from keyboards import episodes_rows, part_rows, PER_PAGE
 from database import mark_user_watched, get_user_watched
 from database import (
@@ -318,6 +319,21 @@ async def episodes_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pass
 
 
+async def rate_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    _, code, stars = query.data.split(":")
+    if stars == "0":
+        row = [InlineKeyboardButton(f"{n}⭐", callback_data=f"rt:{code}:{n}") for n in range(1, 6)]
+        await query.answer()
+        await query.message.reply_text("Kinoni baholang:", reply_markup=InlineKeyboardMarkup([row]))
+        return
+    run_sql("""INSERT INTO ratings VALUES (%s,%s,%s)
+               ON CONFLICT (user_id, code) DO UPDATE SET stars = EXCLUDED.stars""",
+            (query.from_user.id, code, min(5, max(1, int(stars)))))
+    await query.answer("✅ Rahmat!")
+    await query.edit_message_text(f"Bahoyingiz: {stars}⭐")
+
+
 async def send_movie_part(update: Update, context: ContextTypes.DEFAULT_TYPE, code: str, part_index: int = 0, explicit: bool = False):
     locked, uid = vip.is_vip_movie(code), update.effective_user.id
     if locked and not (is_admin(uid) or vip.is_vip(uid)):
@@ -346,14 +362,17 @@ async def send_movie_part(update: Update, context: ContextTypes.DEFAULT_TYPE, co
         caption_lines.append("\n" + esc(extra[:700]))
     full_caption = "\n".join(caption_lines)
 
-    markup = kb(part_rows(m["code"], total, current_idx, bot_username)) if total > 1 else None
+    markup = kb(part_rows(m["code"], total, current_idx, bot_username)) if total > 1 else kb([[{"text": "⭐ Baholash", "callback_data": f"rt:{m['code']}:0"}]])
     if total > 1:
         mark_user_watched(update.effective_user.id, m["code"], current_idx + 1)
 
     m_type, f_id = m["media_type"], m["file_id"]
     try:
         if m_type == "video":
-            await context.bot.send_video(chat_id=chat_id, video=f_id, protect_content=locked, caption=full_caption, parse_mode="HTML", reply_markup=markup)
+            sent = await context.bot.send_video(chat_id=chat_id, video=f_id, protect_content=locked, caption=full_caption, parse_mode="HTML", reply_markup=markup)
+            thumb = sent.video and sent.video.thumbnail
+            if thumb and m.get("poster_url") in ("", None, DEFAULT_POSTER_URL):
+                update_movie_poster(m["code"], "tg:" + thumb.file_id)
         elif m_type == "photo":
             await context.bot.send_photo(chat_id=chat_id, photo=f_id, protect_content=locked, caption=full_caption, parse_mode="HTML", reply_markup=markup)
         elif m_type == "document":
@@ -1611,6 +1630,8 @@ def build_application():
         per_message=False,
     )
     application.add_handler(admin_conv)
+    extras_init()
+    application.add_handler(CallbackQueryHandler(rate_callback, pattern=r"^rt:[^:]+:[0-5]$"))
     vip.register(application, is_admin, ADMIN_ID_INT, ADMIN_MENU)
 
     private = filters.UpdateType.MESSAGE & filters.ChatType.PRIVATE

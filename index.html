@@ -61,13 +61,19 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
 .rank{position:relative;margin-left:22px}.rank b{position:absolute;left:-22px;bottom:30px;z-index:2;font:700 56px/1 var(--head);color:var(--bg);-webkit-text-stroke:2px var(--accent)}
 .more{color:var(--accent);font-weight:700}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{min-height:72px;padding:12px;border-radius:14px;background:var(--card);text-align:left;font-weight:700}.tile small{display:block;color:var(--muted)}
+.poster-box::before{content:"🎬 " attr(data-name);position:absolute;inset:0;display:grid;place-content:center;padding:8px;text-align:center;font-weight:700;font-size:12px;background:linear-gradient(160deg,#3a2a66,#1d172c)}
+.poster-box img{position:relative}
+.spotlight{touch-action:pan-y;user-select:none}
+.tile:nth-child(6n+1){background:#b83280}.tile:nth-child(6n+2){background:#2563a8}.tile:nth-child(6n+3){background:#6d3fc4}.tile:nth-child(6n+4){background:#a86a12}.tile:nth-child(6n+5){background:#197a62}.tile:nth-child(6n){background:#b03a3a}.tile small{color:#ffffffc0}
+.snow{position:fixed;top:-20px;z-index:90;pointer-events:none;color:#fff8;animation:fall linear infinite}@keyframes fall{to{transform:translateY(105vh) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.snow{display:none}}
 </style>
 </head>
 <body>
   <div id="splash" class="splash">
     <div class="tree">🎄</div>
     <div style="font-size:22px;font-weight:900;letter-spacing:.5px">Tarjima Kinolar</div>
-    <div style="font-size:12px;color:var(--muted)">Online katalog yuklanmoqda...</div>
+    <div style="font-size:12px;color:var(--muted)"><span id="countdown">Katalog yuklanmoqda...</span></div>
     <button id="skipSplash" class="skip-btn" type="button">O‘tkazib yuborish ›</button>
   </div>
 
@@ -95,7 +101,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
     <div id="list" hidden>
       <div class="sec-head"><h3 id="catalogTitle"></h3><span id="catalogCount">Yuklanmoqda...</span></div>
       <div class="seg"><button data-media="all">Barchasi</button><button data-media="movie">Kinolar</button><button data-media="series">Seriallar</button></div>
-      <div id="catStrip" class="cat-strip"></div>
+      <div id="catStrip" class="cat-strip"></div><div id="extra" class="cat-strip"></div>
       <div id="grid" class="grid"></div>
     </div>
     <div id="browse" hidden></div>
@@ -128,7 +134,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
     ];
     const FLAGS = {"aqsh":"🇺🇸","uzbekiston":"🇺🇿","o‘zbekiston":"🇺🇿","turkiya":"🇹🇷","hindiston":"🇮🇳","janubiy koreya":"🇰🇷","rossiya":"🇷🇺","buyuk britaniya":"🇬🇧","fransiya":"🇫🇷","yaponiya":"🇯🇵"};
 
-    let movies = [], defaultPoster = "", activeCat = "all", activeMedia = "all", activeCountry = "", activeTab = "home", spotIdx = 0, spotTimer = null, epRangeStart = 0, sending = false;
+    let movies = [], defaultPoster = "", activeCat = "all", activeMedia = "all", activeCountry = "", activeTab = "home", spotIdx = 0, spotTimer = null, epRangeStart = 0, sending = false, spotCount = 0, year = "", period = "week";
     let saved = JSON.parse(localStorage.getItem("saved_codes") || "[]");
     let watched = JSON.parse(localStorage.getItem("watched_eps") || "{}");
 
@@ -187,7 +193,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
     }
 
     function renderSpotlight(){
-      const top = [...movies].sort((a,b) => Number(b.views||0) - Number(a.views||0)).slice(0, 5);
+      const top = [...movies].sort((a,b) => (b.week||0) - (a.week||0) || (b.views||0) - (a.views||0)).slice(0, 5);
+      spotCount = top.length;
       const box = document.getElementById("spotlight"), dots = document.getElementById("dots");
       if (!top.length) return;
       spotIdx %= top.length;
@@ -211,13 +218,13 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
     const GENRES = "Afsona,Anime,Biografiya,Detektiv,Drama,Fantastika,Fentezi,Film-nuar,Harbiy,Hayotiy,Hind,Hujjatli,Jangari,Klassika,Komediya,Konsert,Kriminal,Melodrama,Multfilm,Musiqiy,Oilaviy,Qo‘rqinchli,Romantika,Sarguzasht,Serial,Sport,Tarixiy,Triller,Turk,Vestern".split(",");
     const norm = s => String(s || "").toLowerCase().replace(/[‘’ʻʼ`']/g, "");
     const isSeries = m => Number(m.parts_count || 1) > 1;
-    const hasGenre = (m, g) => g === "Serial" ? isSeries(m) : norm(m.genre).includes(norm(g).replace("qorqinchli","qorqin"));
+    const hasGenre = (m, g) => g === "Serial" ? isSeries(m) : norm(m.genre).includes(norm(g).replace("qorqinchli","qorqin").replace(/a$/,""));
     const by = key => [...movies].sort((a,b) => Number(b[key]||0) - Number(a[key]||0));
     const countriesOf = m => String(m.country||"").split(/[,;|/]/).map(s => s.trim()).filter(Boolean);
 
     function card(m){
       const p = m.poster_url || defaultPoster;
-      return `<div class="card" data-open="${esc(m.code)}"><div class="poster-box">${p?`<img src="${esc(p)}" loading="lazy" onerror="this.remove()">`:""}<span class="badge">${m.vip?"💎 VIP":esc(m.code)}</span></div>
+      return `<div class="card" data-open="${esc(m.code)}"><div class="poster-box" data-name="${esc(m.name)}">${p?`<img src="${esc(p)}" loading="lazy" onerror="this.remove()">`:""}<span class="badge">${m.vip?"💎 VIP":esc(m.code)}</span></div>
         <div class="card-title">${esc(m.name)}</div><div class="card-sub">${isSeries(m)?`Serial, ${m.parts_count} qism`:"Kino"}</div></div>`;
     }
 
@@ -228,6 +235,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
 
     function go(page, value = ""){
       document.getElementById("q").value = ""; document.getElementById("clearQ").classList.remove("show");
+      year = ""; period = "week";
       activeTab = page === "home" || page === "saved" ? page : "all";
       document.querySelectorAll(".bnav button").forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
       if (page === "genres" || page === "countries") return browse(page);
@@ -247,8 +255,11 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
 
     function renderHome(){
       const row = (title, page, items, ranked) => items.length ? `<div class="sec-head"><h3>${title}</h3><button class="more" data-go="${page}">Hammasi ›</button></div>
-        <div class="h-row">${items.slice(0, ranked?10:15).map((m,i) => ranked ? card(m).replace('class="card"','class="card rank"').replace('<div class="poster-box">',`<b>${i+1}</b><div class="poster-box">`) : card(m)).join("")}</div>` : "";
-      document.getElementById("rows").innerHTML = row("Yangi qo‘shilganlar","new",by("latest_id")) + row("Eng ko‘p ko‘rilgan","popular",by("views"),true) +
+        <div class="h-row">${items.slice(0, ranked?10:15).map((m,i) => ranked ? card(m).replace('class="card"','class="card rank"').replace('<div class="poster-box"',`<b>${i+1}</b><div class="poster-box"`) : card(m)).join("")}</div>` : "";
+      const lands = [...new Set(movies.flatMap(countriesOf))];
+      const extraRows = (lands.length ? `<div class="sec-head"><h3>Davlatlar</h3><button class="more" data-go="countries">Hammasi ›</button></div><div class="h-row">${lands.map(c => `<button class="country-chip" data-go="country" data-value="${esc(c)}">${FLAGS[c.toLowerCase()]||"🌍"} ${esc(c)}</button>`).join("")}</div>` : "") +
+        `<div class="sec-head"><h3>Kolleksiyalar</h3><button class="more" data-go="genres">Hammasi ›</button></div><div class="h-row">${GENRES.map(g => [g, movies.filter(m => hasGenre(m,g))]).filter(x => x[1].length).map(([g,l]) => `<div class="col-card" data-go="genre" data-value="${g}"><div class="col-thumbs">${l.filter(m => m.poster_url).slice(0,2).map(m => `<img src="${esc(m.poster_url)}" loading="lazy">`).join("")}</div><div class="col-info"><strong>${g}</strong><small>${l.length} ta</small></div></div>`).join("")}</div>`;
+      document.getElementById("rows").innerHTML = extraRows + row("Yangi qo‘shilganlar","new",by("latest_id")) + row("Eng ko‘p ko‘rilgan","popular",by("views"),true) +
         row("Seriallar","series",by("latest_id").filter(isSeries)) +
         GENRES.filter(g => g !== "Serial").map(g => [g, by("latest_id").filter(m => hasGenre(m,g))]).filter(x => x[1].length >= 3).slice(0,5)
           .map(([g,l]) => `<div class="sec-head"><h3>${g}</h3><button class="more" data-go="genre" data-value="${g}">Hammasi ›</button></div><div class="h-row">${l.slice(0,15).map(card).join("")}</div>`).join("");
@@ -256,7 +267,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
 
     function getFiltered(){
       const q = norm(document.getElementById("q").value.trim());
-      let list = activeCat === "popular" ? by("views") : by("latest_id");
+      let list = activeCat === "popular" ? by(period) : by("latest_id");
+      if (year) list = list.filter(m => String(m.year) === year);
       if (activeTab === "saved") list = list.filter(m => saved.includes(String(m.code)));
       if (activeMedia !== "all") list = list.filter(m => isSeries(m) === (activeMedia === "series"));
       if (activeCountry) list = list.filter(m => countriesOf(m).includes(activeCountry));
@@ -271,6 +283,9 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
       document.getElementById("catalogCount").textContent = `${list.length} ta`;
       document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("active", b.dataset.media === activeMedia));
       document.getElementById("catStrip").innerHTML = ["", ...GENRES.filter(g => movies.some(m => hasGenre(m,g)))].map(g => `<button class="cat-item ${activeCat===g?"active":""}" data-cat="${g}">${g||"Barcha janrlar"}</button>`).join("");
+      const chip = (attr, val, label, on) => `<button class="cat-item ${on?"active":""}" data-${attr}="${val}">${label}</button>`;
+      document.getElementById("extra").innerHTML = (activeCat === "popular" ? [["day","Bugun"],["week","Hafta"],["month","Oy"],["views","Hamma vaqt"]].map(([v,l]) => chip("period",v,l,period===v)).join("") : "") +
+        [...new Set(movies.map(m => m.year).filter(Boolean))].sort((a,b) => b-a).map(y => chip("year",y,y,year===String(y))).join("");
       document.getElementById("grid").innerHTML = list.map(card).join("") || `<p style="grid-column:1/-1;text-align:center;color:var(--muted)">Bu bo‘limda hozircha kino yo‘q.</p>`;
     }
 
@@ -342,6 +357,10 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
       if (dotEl) { spotIdx = Number(dotEl.dataset.dot); renderSpotlight(); return; }
       const goEl = e.target.closest("[data-go]");
       if (goEl) { go(goEl.dataset.go, goEl.dataset.value); return; }
+      const perEl = e.target.closest("[data-period]");
+      if (perEl) { period = perEl.dataset.period; renderAll(); return; }
+      const yearEl = e.target.closest("[data-year]");
+      if (yearEl) { year = year === yearEl.dataset.year ? "" : yearEl.dataset.year; renderAll(); return; }
       const catEl = e.target.closest("[data-cat]");
       if (catEl) { activeCat = catEl.dataset.cat; renderAll(); return; }
       if (e.target.id === "closeSheetBtn") { closeModal(); return; }
@@ -383,6 +402,20 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
     const qEl = document.getElementById("q"), clr = document.getElementById("clearQ");
     qEl.oninput = () => { clr.classList.toggle("show", !!qEl.value); if (document.getElementById("list").hidden) { activeCat = activeCountry = ""; activeMedia = "all"; } renderAll(); show("list"); };
     clr.onclick = () => { qEl.value=""; clr.classList.remove("show"); renderAll(); };
+
+    let touchX = null;
+    const spotEl = document.getElementById("spotlight");
+    spotEl.ontouchstart = e => { touchX = e.touches[0].clientX; clearInterval(spotTimer); };
+    spotEl.ontouchend = e => {
+      const dx = e.changedTouches[0].clientX - touchX;
+      if (spotCount) spotIdx = (spotIdx + (Math.abs(dx) < 40 ? 0 : dx < 0 ? 1 : -1) + spotCount) % spotCount;
+      renderSpotlight();
+    };
+    if (new Date().getMonth() === 11 || new Date().getMonth() === 0) {
+      for (let i = 0; i < 20; i++) document.body.insertAdjacentHTML("beforeend", `<i class="snow" style="left:${Math.random()*100}vw;animation-duration:${7+Math.random()*9}s;animation-delay:-${Math.random()*9}s">❄</i>`);
+      const days = Math.ceil((new Date(new Date().getFullYear()+1,0,1) - Date.now()) / 864e5);
+      if (new Date().getMonth() === 11) document.getElementById("countdown").textContent = `Yangi yilgacha ${days} kun`;
+    }
 
     async function init(){
       if (initData) {

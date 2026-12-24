@@ -33,7 +33,7 @@ def part_rows(code, total, idx, bot_username=""):
         nav.insert(0, _btn(f"⬅️ {idx}-qism", f"part:{code}:{idx - 1}"))
     if idx < total - 1:
         nav.append(_btn(f"{idx + 2}-qism ➡️", f"part:{code}:{idx + 1}"))
-    rows = [nav]
+    rows = [nav, [_btn("⭐ Baholash", f"rt:{code}:0")]]
     if bot_username:
         link = f"https://t.me/{bot_username}?start=movie_{code}"
         rows.append([{"text": "↗️ Ulashish", "url": f"https://t.me/share/url?url={link}"}])

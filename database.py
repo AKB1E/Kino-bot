@@ -188,12 +188,33 @@ def get_movie_part(code, part_index=0, count_view=True):
                     (target["id"],),
                 )
                 updated = cur.fetchone()
+                cur.execute("INSERT INTO view_log(code) VALUES (%s);", (target["code"],))
                 if updated:
                     target["views"] = updated["views"]
             conn.commit()
         finally:
             conn.close()
     return target, total
+
+
+def extras_init():
+    conn = get_connection()
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("""CREATE TABLE IF NOT EXISTS view_log(code TEXT, at TIMESTAMPTZ DEFAULT now());
+                CREATE TABLE IF NOT EXISTS ratings(user_id BIGINT, code TEXT, stars INT, PRIMARY KEY(user_id, code));""")
+    finally:
+        conn.close()
+
+
+def run_sql(sql, args=()):
+    conn = get_connection()
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(sql, args)
+            return [dict(r) for r in cur.fetchall()] if cur.description else []
+    finally:
+        conn.close()
 
 
 def get_top_movies(limit=10):
@@ -323,6 +344,7 @@ def get_catalog_movies_v2(q="", genre="", country="", section="all", limit=150):
                     MAX(NULLIF(genre, '')) AS genre,
                     MAX(NULLIF(country, '')) AS country,
                     MAX(year) AS year,
+                    MAX(caption) AS caption,
                     COALESCE(SUM(views), 0) AS views,
                     COUNT(*) AS parts_count,
                     MAX(id) AS latest_id

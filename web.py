@@ -2,7 +2,7 @@ import os, re, html, json, hmac, hashlib, time, logging, urllib.request
 from urllib.parse import urlsplit, parse_qs, unquote, quote
 from database import (
     get_catalog_movies_v2, get_movies, get_movie_part, DEFAULT_POSTER_URL,
-    get_channels_by_type, has_join_request,
+    get_channels_by_type, has_join_request, run_sql, update_movie_poster,
     get_user_favorites, toggle_user_favorite, get_user_watched, mark_user_watched,
 )
 from config import BOT_TOKEN
@@ -71,6 +71,32 @@ def is_subscribed(user_id):
     return True
 
 
+def enrich(m, stats):
+    """Janr, davlat, yil kiritilmagan bo'lsa izohdan oladi."""
+    text = m.pop("caption", "") or ""
+    for key, word in (("genre", "Janr"), ("country", "Davlat"), ("year", "Yil")):
+        found = re.search(word + r"[^:\n]{0,6}:\s*([^\n]+)", text, re.I)
+        if not m.get(key) and found:
+            value = found[1].strip(" ,.#")
+            if key == "year":
+                digits = re.search(r"(19|20)\d\d", value)
+                value = int(digits[0]) if digits else None
+            m[key] = value
+    m["name"] = re.sub(r"^\W*(nomi\s*:\s*)", "", m["name"] or "", flags=re.I) or m["name"]
+    m.update(stats.get(str(m["code"]), {}))
+
+
+def view_stats():
+    stats = {}
+    for r in run_sql("""SELECT code, count(*) FILTER (WHERE at > now() - interval '1 day') AS day,
+            count(*) FILTER (WHERE at > now() - interval '7 days') AS week, count(*) AS month
+            FROM view_log WHERE at > now() - interval '30 days' GROUP BY code"""):
+        stats.setdefault(r.pop("code"), {}).update(r)
+    for r in run_sql("SELECT code, round(avg(stars), 1)::float AS rating FROM ratings GROUP BY code"):
+        stats.setdefault(r.pop("code"), {}).update(r)
+    return stats
+
+
 def public_poster(code, url):
     if (url or "").startswith("tg:"):
         tail = hashlib.sha256(url.encode()).hexdigest()[:10]
@@ -134,6 +160,9 @@ def send_movie_via_bot_api(chat_id: int, code: str, part_num: int = 1):
         res = json.loads(r.read().decode())
         if not res.get("ok"):
             return False, res.get("description") or "Telegram yubora olmadi"
+    thumb = (res["result"].get("video") or {}).get("thumbnail")
+    if thumb and m.get("poster_url") in ("", None, DEFAULT_POSTER_URL):
+        update_movie_poster(code, "tg:" + thumb["file_id"])
     return True, "Yuborildi"
 
 
@@ -157,8 +186,9 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
                 q=one("q"), genre=one("genre"), country=one("country"),
                 section=one("section", "all"), limit=min(int(one("limit", "2000") or 2000), 2000)
             )
-            locked = vip.vip_codes()
+            locked, stats = vip.vip_codes(), view_stats()
             for m in movies:
+                enrich(m, stats)
                 m["vip"] = str(m["code"]) in locked
                 m["poster_url"] = public_poster(m["code"], m.get("poster_url"))
             top = max(movies, key=lambda m: int(m.get("views") or 0), default=None)
