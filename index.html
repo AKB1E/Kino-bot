@@ -256,6 +256,76 @@ body{background:#100b1d;color:var(--ink)}
   animation: none !important;
 }
 
+
+/* === Book-style polish + Compact Settings + Animated Splash === */
+.splash{
+  background:
+    radial-gradient(circle at 50% 25%, rgba(255,200,61,.16), transparent 45%),
+    radial-gradient(circle at 50% 35%, #2b1d55, #0b0814 78%);
+}
+.xtree{
+  animation: floatTree 3.2s ease-in-out infinite;
+}
+@keyframes floatTree{
+  0%,100%{transform:translateY(0) scale(1)}
+  50%{transform:translateY(-8px) scale(1.03)}
+}
+.skip-btn{
+  margin-top:8px;
+  min-width:210px;
+  padding:13px 22px;
+  border-radius:16px;
+  background:linear-gradient(135deg, rgba(255,200,61,.22), rgba(255,255,255,.08));
+  border:1px solid rgba(255,200,61,.45);
+  color:#fff6dc;
+  font-weight:700;
+  font-size:14px;
+  box-shadow:0 10px 26px rgba(0,0,0,.35);
+  transition:transform .15s ease, background .2s ease;
+}
+.skip-btn:active{transform:scale(.97)}
+
+/* Kitob varag'idek yumshoq ochilish */
+.modal.open .sheet{
+  animation: pageTurn .28s cubic-bezier(.22,.85,.36,1) both;
+  transform-origin:bottom center;
+  box-shadow:0 -18px 44px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.14);
+}
+@keyframes pageTurn{
+  from{opacity:0;transform:translateY(28px) rotateX(8deg)}
+  to{opacity:1;transform:translateY(0) rotateX(0)}
+}
+
+/* Sozlamalar oynasi */
+.settings-list{display:flex;flex-direction:column;gap:10px;margin:12px 0 16px}
+.set-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 14px;border-radius:14px;background:#251e3d;border:1px solid #ffffff14;
+}
+.set-row strong{display:block;font-size:13px}
+.set-row small{display:block;color:var(--muted);font-size:11px}
+.set-toggle{
+  min-width:52px;height:30px;border-radius:99px;padding:0 10px;
+  background:#ffffff1f;font-weight:700;font-size:11px;
+}
+.set-toggle.on{background:var(--accent);color:#1b1305}
+
+/* Ixcham rejim (joy tejash) */
+body.compact .sec-head{margin:14px 0 7px}
+body.compact .grid{gap:11px 8px}
+body.compact .card-title{font-size:10px}
+body.compact .country-row .land{min-height:76px}
+
+/* Kichik rasm ramkalari (2-videodagidek toza) */
+.poster-box{
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 8px 18px rgba(0,0,0,.38);
+}
+body.no-badges .badge,
+body.no-badges .q,
+body.no-badges .star{display:none}
+
 </style>
 </head>
 <body>
@@ -282,6 +352,7 @@ body{background:#100b1d;color:var(--ink)}
       <button class="gold" data-go="movies">🎬 Kinolar</button>
       <button class="round" id="musicToggleBtn" aria-label="Musiqa" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></button>
       <button class="heart" data-go="saved" aria-label="Saqlanganlar">♥</button>
+      <button class="round" id="settingsBtn" type="button" aria-label="Sozlamalar">⚙️</button>
     </div>
     <div class="sub">Posterini bosing, kino botga keladi</div>
     <audio id="bgMusic" src="./music.mp3" loop preload="none"></audio>
@@ -409,6 +480,7 @@ body{background:#100b1d;color:var(--ink)}
       clearInterval(spotTimer);
       let touched = 0;
       box.ontouchstart = () => touched = Date.now();
+      if (!prefs.autoSpot) return;
       spotTimer = setInterval(() => {
         if (!top.length || Date.now() - touched < 8000) return;
         const next = at() >= top.length - 1 ? 0 : at() + 1;
@@ -698,6 +770,61 @@ body{background:#100b1d;color:var(--ink)}
         document.getElementById("grid").innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px">API ulanmadi. <button class="pill gold" onclick="init()">Qayta</button></div>`;
       }
     }
+
+    let prefs = Object.assign({ compact: false, hideBadges: false, autoSpot: true }, JSON.parse(localStorage.getItem("ui_prefs") || "{}"));
+    function applyPrefs(){
+      document.body.classList.toggle("compact", !!prefs.compact);
+      document.body.classList.toggle("no-badges", !!prefs.hideBadges);
+      if (!prefs.autoSpot && spotTimer) { clearInterval(spotTimer); spotTimer = null; }
+      localStorage.setItem("ui_prefs", JSON.stringify(prefs));
+    }
+    applyPrefs();
+
+    function openSettings(){
+      document.getElementById("sheet").innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <strong style="font-size:15px">⚙️ Sozlamalar</strong>
+          <button class="pill" id="closeSheetBtn">✕</button>
+        </div>
+        <div class="settings-list">
+          <div class="set-row">
+            <div><strong>Ixcham ko‘rinish</strong><small>Ekranda ko‘proq kino sig‘adi</small></div>
+            <button class="set-toggle ${prefs.compact?'on':''}" data-pref="compact">${prefs.compact?'ON':'OFF'}</button>
+          </div>
+          <div class="set-row">
+            <div><strong>Kod va sifat belgilarini yashirish</strong><small>Posterlar tozaroq ko‘rinadi</small></div>
+            <button class="set-toggle ${prefs.hideBadges?'on':''}" data-pref="hideBadges">${prefs.hideBadges?'ON':'OFF'}</button>
+          </div>
+          <div class="set-row">
+            <div><strong>1-blok avto-aylanishi</strong><small>1→5→1 avtomatik almashish</small></div>
+            <button class="set-toggle ${prefs.autoSpot?'on':''}" data-pref="autoSpot">${prefs.autoSpot?'ON':'OFF'}</button>
+          </div>
+        </div>
+        <button class="pill gold" style="width:100%;justify-content:center" id="resetPrefsBtn">Standart sozlamaga qaytarish</button>
+      `;
+      document.getElementById("modal").classList.add("open");
+    }
+
+    document.getElementById("settingsBtn").onclick = openSettings;
+    document.addEventListener("click", e => {
+      const prefBtn = e.target.closest("[data-pref]");
+      if (prefBtn) {
+        const k = prefBtn.dataset.pref;
+        prefs[k] = !prefs[k];
+        applyPrefs();
+        if (k === "autoSpot") renderSpotlight();
+        openSettings();
+        return;
+      }
+      if (e.target.id === "resetPrefsBtn") {
+        prefs = { compact: false, hideBadges: false, autoSpot: true };
+        applyPrefs();
+        renderSpotlight();
+        openSettings();
+        toast("Sozlamalar tiklandi");
+      }
+    });
+
     init();
   </script>
 </body>
