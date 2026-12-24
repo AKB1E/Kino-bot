@@ -213,6 +213,8 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
                 "movies": movies,
                 "weekly_movie": top,
                 "default_poster_url": DEFAULT_POSTER_URL,
+                "donate_card": os.getenv("DONATE_CARD", ""),
+                "donate_name": os.getenv("DONATE_NAME", ""),
             }
             return 200, {**cors, "Content-Type": "application/json"}, json.dumps(payload, default=str).encode()
 

@@ -115,6 +115,34 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
 body.compact .grid{gap:10px 7px}body.compact .h-row .card{flex-basis:104px}body.compact .sec-head{margin:14px 0 7px}
 body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* yopish tugmasi: orqa fon bosishni to'smasin */
+.detail-top::before,.detail-top::after,.slide::before,.slide::after,.wide::after{pointer-events:none}
+.sheet-head{position:sticky;top:-12px;z-index:5;display:flex;justify-content:space-between;align-items:center;margin:-12px -16px 6px;padding:12px 16px;background:#121217f2}
+/* emoji bo'limlar */
+.quick{gap:10px;padding-top:4px;padding-bottom:4px}
+.quick button{flex:0 0 60px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;border-radius:0;font-size:10px;white-space:nowrap}
+.quick span{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:25px;box-shadow:0 6px 14px #0006;border:2px solid transparent}
+.quick .on{background:none;color:var(--gold)}.quick .on span{border-color:var(--gold);box-shadow:0 0 16px #ffc83d66}
+/* 3D haftalik top */
+.flow{gap:6px;padding:16px calc(50% - 75px) 8px;scroll-snap-type:x mandatory;perspective:800px}
+.flow .card{flex:0 0 150px;scroll-snap-align:center;text-align:center;transition:none;animation:none}
+.flow .card.mid .poster-box{border:2px solid var(--gold);box-shadow:0 0 26px #ffc83d55}
+/* kolleksiya va davlatlar */
+.col-card{flex:0 0 200px;text-align:left;padding:0}.col-thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;height:92px;border-radius:12px;overflow:hidden;background:var(--card);border:1px solid var(--line);margin-bottom:6px}
+.col-thumbs img{width:100%;height:88px;object-fit:cover}.col-thumbs i{display:grid;place-items:center;font-style:normal;font-size:22px}
+.col-card strong,.col-card small{display:block}.col-card small{color:var(--muted);font-size:11px}
+.land{flex:0 0 88px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 4px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:11px;font-weight:700}.land span{font-size:28px}.land small{color:var(--muted);font-weight:400}
+/* girlyanda */
+.garland{display:flex;justify-content:space-between;height:14px;margin:-10px -14px 4px;border-top:1px solid #2f6b3f}
+.garland i{width:7px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 10px 2px var(--c);animation:blink 1.2s ease-in-out infinite alternate}@keyframes blink{to{opacity:.25}}
+body.no-decor .garland,body.no-decor #snow{display:none}
+/* katta poster rejimi */
+body.big .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.big .h-row:not(.flow) .card{flex-basis:160px}
+#donateBtn{background:#e5316b}
+.seg{display:flex;background:var(--card);border-radius:10px;padding:3px;margin-bottom:12px}.seg button{flex:1;padding:8px;border-radius:8px;color:var(--muted);font-weight:700;font-size:12px}.seg button.active{background:var(--ink);color:#000}
+.brand{font-size:19px}.brand b{font-size:25px}.top{gap:6px}.round{width:36px;height:36px;flex:none}
+.pay{margin:12px 0;padding:18px;border-radius:16px;background:linear-gradient(135deg,#1d3a8f,#0d1440)}.pay strong{display:block;margin:22px 0 8px;font-size:21px;letter-spacing:2px}.pay small{color:#c8d0ff}
+.set-row .pill{min-height:34px;font-size:12px}
 </style>
 </head>
 <body>
@@ -125,9 +153,11 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
     <button id="skipSplash" class="skip-btn" type="button">▶ Kirish</button>
   </div>
   <div class="app">
+    <div id="garland" class="garland"></div>
     <div class="top">
       <span class="brand"><b>TK</b>TARJIMA KINOLAR</span>
       <button class="round" id="musicToggleBtn" aria-label="Musiqa" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></button>
+      <button class="round" id="donateBtn" type="button" aria-label="Qo‘llab-quvvatlash" hidden>♥</button>
       <button class="round" id="settingsBtn" type="button" aria-label="Sozlamalar">⚙️</button>
     </div>
     <audio id="bgMusic" src="./music.mp3" loop preload="auto"></audio>
@@ -167,7 +197,7 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
   <script>
     const BOT_USERNAME = "tarjimakinolar15_bot";
     const tg = window.Telegram?.WebApp;
-    if (tg) { tg.ready(); tg.expand(); }
+    if (tg) { tg.ready(); tg.expand(); tg.BackButton?.onClick(() => closeModal()); }
     const initData = tg?.initData || "";
 
     const CATS = [
@@ -292,7 +322,11 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
       document.getElementById("quick").scrollLeft = scroll;
       const info = {popular:["Ommabop","🔥","#c2410c"], new:["Yangi qo‘shilganlar","🆕","#0e7490"], series:["Seriallar","📺","#6d3fc4"], movies:["Kinolar","🎬","#197a62"]}[page];
       const banner = document.getElementById("banner");
-      banner.innerHTML = info ? `<div class="banner" style="background:${info[2]}"><h2>${info[0]}</h2><b>${info[1]}</b></div>` : "";
+      let info0;
+      if (page === "genre") { const i = GENRES.indexOf(value); info0 = [value, ICONS[i], COLORS[i%6]]; }
+      else if (page === "country") info0 = [value, flag(value), "#2563a8"];
+      else info0 = info;
+      banner.innerHTML = info0 ? `<div class="banner" style="background:linear-gradient(120deg,${info0[2]},#17171d)"><h2>${esc(info0[0])}</h2><b>${info0[1]}</b></div>` : "";
       document.getElementById("q").value = ""; document.getElementById("clearQ").classList.remove("show");
       year = ""; period = "week"; sortBy = ""; limit = 30;
       activeTab = page === "home" || page === "saved" ? page : "all";
@@ -301,7 +335,7 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
       activeCountry = page === "country" ? value : "";
       activeCat = page === "genre" ? value : page === "popular" ? "popular" : "";
       activeMedia = page === "series" ? "series" : page === "movies" ? "movie" : "all";
-      if (page === "home") { renderHome(); show("home"); } else { renderAll(); show("list"); }
+      if (page === "home") { show("home"); renderHome(); } else { renderAll(); show("list"); }
     }
 
     const flag = n => (LANDS.find(l => norm(l[0]) === norm(n)) || [0,"🌍"])[1];
@@ -319,9 +353,10 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
       show("browse");
     }
 
-    function renderQuick(page){
-      const items = [["home","Asosiy"],["movies","Filmlar"],["series","Seriallar"],["popular","Ommabop"],["genres","Janrlar"],["countries","Davlatlar"]];
-      document.getElementById("quick").innerHTML = items.map(([p,label]) => `<button class="${p===page?"on":""}" data-go="${p}">${label}</button>`).join("");
+    function renderQuick(page, value){
+      const items = [["home","🏠","Asosiy"],["popular","🔥","Ommabop"],["new","🆕","Yangi"],["genres","📚","Janrlar"],["movies","🎬","Filmlar"],["series","📺","Seriallar"],["countries","🌍","Davlatlar"],
+        ...GENRES.map((g,i) => ["genre",ICONS[i],g]).filter(x => x[2] !== "Serial")];
+      document.getElementById("quick").innerHTML = items.map(([p,icon,label],i) => `<button class="${p===page && (p!=="genre" || label===value)?"on":""}" data-go="${p}" data-value="${p==="genre"?label:""}"><span style="background:linear-gradient(145deg,${COLORS[i%6]},${COLORS[i%6]}88)">${icon}</span>${label}</button>`).join("");
     }
 
     let homeMedia = "all";
@@ -330,13 +365,33 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
       const head = (title, page, value = "") => `<div class="sec-head"><h3>${esc(title)}</h3><button class="more" data-go="${page}" data-value="${esc(value)}">Hammasi ›</button></div>`;
       const row = items => `<div class="h-row">${items.map(card).join("")}</div>`;
       const series = sorted("latest_id").filter(isSeries);
-      const genres = GENRES.filter(g => g !== "Serial").map(g => [g, sorted("latest_id").filter(m => hasGenre(m,g))])
-        .filter(x => x[1].length > 1).sort((a,b) => b[1].length - a[1].length).slice(0,6);
+      const cols = GENRES.filter(g => g !== "Serial").map(g => [g, sorted("latest_id").filter(m => hasGenre(m,g))]).filter(x => x[1].length).sort((a,b) => b[1].length - a[1].length);
+      const lands = landNames().filter(c => inLand(c) > 0).slice(0,15);
       document.getElementById("rows").innerHTML = !movies.length ? "" :
-        head("Top 10","popular") + `<div class="h-row ranked">${sorted("week").slice(0,10).map((m,i) => `<div class="rank"><b>${i+1}</b>${card(m)}</div>`).join("")}</div>` +
-        head("Yangi qo‘shilganlar","new") + row(sorted("latest_id").slice(0,15)) +
-        (series.length ? head("Seriallar","series") + row(series.slice(0,15)) : "") +
-        genres.map(([g,l]) => head(g,"genre",g) + row(l.slice(0,15))).join("");
+        (cols.length ? head("📚 Kolleksiyalar","genres") + `<div class="h-row">${cols.slice(0,12).map(([g,l]) => `<button class="col-card" data-go="genre" data-value="${esc(g)}"><div class="col-thumbs">${[0,1,2,3].map(i => l[i]?.poster_url ? `<img src="${esc(l[i].poster_url)}" loading="lazy" alt="">` : `<i>${ICONS[GENRES.indexOf(g)]}</i>`).join("")}</div><strong>${esc(g)}</strong><small>${l.length} ta kino</small></button>`).join("")}</div>` : "") +
+        head("🔥 Haftaning TOPi","popular") + `<div class="h-row flow" id="flow">${sorted("week").slice(0,10).map(card).join("")}</div>` +
+        (lands.length ? head("🌍 Davlatlar","countries") + `<div class="h-row">${lands.map(c => `<button class="land" data-go="country" data-value="${esc(c)}"><span>${flag(c)}</span>${esc(c)}<small>${inLand(c)} ta</small></button>`).join("")}</div>` : "") +
+        (series.length ? head("📺 Seriallar","series") + row(series.slice(0,15)) : "") +
+        head("🆕 Eng oxirgi chiqqanlar","new") + `<div class="grid">${sorted("latest_id").slice(0,18).map(card).join("")}</div>`;
+      initFlow();
+    }
+
+    // o'rtadagi poster katta, yondagilari burilgan
+    function tiltFlow(){
+      const f = document.getElementById("flow");
+      if (!f || !f.clientWidth) return;
+      const mid = f.getBoundingClientRect().left + f.clientWidth / 2;
+      [...f.children].forEach(c => {
+        const r = c.getBoundingClientRect(), d = Math.max(-1, Math.min(1, (r.left + r.width/2 - mid) / 160));
+        c.style.transform = `rotateY(${-d*24}deg) scale(${1.04 - Math.abs(d)*.18})`;
+        c.classList.toggle("mid", Math.abs(d) < .4);
+      });
+    }
+    function initFlow(){
+      const f = document.getElementById("flow");
+      if (!f) return;
+      f.onscroll = () => requestAnimationFrame(tiltFlow);
+      requestAnimationFrame(() => { if (f.children[1]) f.scrollLeft = f.children[1].offsetLeft - f.children[0].offsetLeft; tiltFlow(); });
     }
 
     function getFiltered(){
@@ -366,7 +421,7 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
       document.getElementById("grid").innerHTML = list.slice(0, limit).map(card).join("") || `<p style="grid-column:1/-1;text-align:center;color:var(--muted)">Bu bo‘limda hozircha kino yo‘q.</p>`;
     }
 
-    function closeModal(){ document.getElementById("modal").classList.remove("open"); }
+    function closeModal(){ document.getElementById("modal").classList.remove("open"); tg?.BackButton?.hide(); }
 
     function openDetail(code, resetRange = true){
       const m = movies.find(x => String(x.code) === String(code));
@@ -396,7 +451,7 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
       }
 
       document.getElementById("sheet").innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="sheet-head">
           <strong style="font-size:15px">Kino kod: #${esc(m.code)}</strong>
           <button class="pill" id="closeSheetBtn">✕</button>
         </div>
@@ -430,6 +485,7 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
       const like = first ? movies.filter(x => x.code !== m.code && norm(x.genre).includes(first)).slice(0,10) : [];
       if (like.length) document.getElementById("sheet").insertAdjacentHTML?.("beforeend", `<div class="sec-head"><h3>O‘xshash kinolar</h3></div><div class="h-row">${like.map(card).join("")}</div>`);
       document.getElementById("modal").classList.add("open");
+      tg?.BackButton?.show();
       if (resetRange) document.getElementById("sheet").scrollTop = 0;
       if (m.caption === undefined) fetch(`/api/movies/${encodeURIComponent(m.code)}`).then(r => r.json()).then(d => {
         m.caption = d.movie?.caption || "";
@@ -554,6 +610,8 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
         if (!res.ok || !data.ok) throw new Error("api");
         movies = Array.isArray(data.movies) ? data.movies : [];
         defaultPoster = data.default_poster_url || "";
+        donate = { card: data.donate_card || "", name: data.donate_name || "" };
+        document.getElementById("donateBtn").hidden = !donate.card;
         renderSpotlight(); go("home");
       } catch {
         show("list"); hideSplash();
@@ -562,58 +620,64 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
       }
     }
 
-    let prefs = Object.assign({ compact: false, hideBadges: false, autoSpot: true }, JSON.parse(localStorage.getItem("ui_prefs") || "{}"));
+    let donate = { card: "", name: "" };
+    let prefs = { autoSpot: true, decor: true, intro: true, big: false };
+    try { Object.assign(prefs, JSON.parse(localStorage.getItem("ui_prefs") || "{}")); } catch {}
     function applyPrefs(){
-      document.body.classList.toggle("compact", !!prefs.compact);
-      document.body.classList.toggle("no-badges", !!prefs.hideBadges);
-      if (!prefs.autoSpot && spotTimer) { clearInterval(spotTimer); spotTimer = null; }
-      localStorage.setItem("ui_prefs", JSON.stringify(prefs));
+      document.body.classList.toggle("big", !!prefs.big);
+      document.body.classList.toggle("no-decor", !prefs.decor);
+      store("ui_prefs", JSON.stringify(prefs));
     }
     applyPrefs();
+    if (!prefs.intro) hideSplash();
+    document.getElementById("garland").innerHTML = Array.from({length:18}, (_,i) => `<i style="--c:${["#ff5a67","#ffc83d","#4ade80","#60a5fa"][i%4]};animation-delay:-${(i%5)/4}s"></i>`).join("");
 
-    function openSettings(){
-      document.getElementById("sheet").innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <strong style="font-size:15px">⚙️ Sozlamalar</strong>
-          <button class="pill" id="closeSheetBtn">✕</button>
-        </div>
-        <div class="settings-list">
-          <div class="set-row">
-            <div><strong>Ixcham ko‘rinish</strong><small>Ekranda ko‘proq kino sig‘adi</small></div>
-            <button class="set-toggle ${prefs.compact?'on':''}" data-pref="compact">${prefs.compact?'ON':'OFF'}</button>
-          </div>
-          <div class="set-row">
-            <div><strong>Kod va sifat belgilarini yashirish</strong><small>Posterlar tozaroq ko‘rinadi</small></div>
-            <button class="set-toggle ${prefs.hideBadges?'on':''}" data-pref="hideBadges">${prefs.hideBadges?'ON':'OFF'}</button>
-          </div>
-          <div class="set-row">
-            <div><strong>1-blok avto-aylanishi</strong><small>1→5→1 avtomatik almashish</small></div>
-            <button class="set-toggle ${prefs.autoSpot?'on':''}" data-pref="autoSpot">${prefs.autoSpot?'ON':'OFF'}</button>
-          </div>
-        </div>
-        <button class="pill gold" style="width:100%;justify-content:center" id="resetPrefsBtn">Standart sozlamaga qaytarish</button>
-      `;
+    const sheetHead = title => `<div class="sheet-head"><strong style="font-size:15px">${title}</strong><button class="pill" id="closeSheetBtn">✕</button></div>`;
+    function openSheet(html){
+      const sheet = document.getElementById("sheet");
+      sheet.innerHTML = html; sheet.scrollTop = 0;
       document.getElementById("modal").classList.add("open");
+      tg?.BackButton?.show();
+    }
+    function openSettings(){
+      const row = (title, sub, btn) => `<div class="set-row"><div><strong>${title}</strong><small>${sub}</small></div>${btn}</div>`;
+      const toggle = (k, on) => `<button class="set-toggle ${on?"on":""}" data-pref="${k}">${on?"ON":"OFF"}</button>`;
+      const act = (a, label) => `<button class="pill" data-act="${a}">${label}</button>`;
+      openSheet(sheetHead("⚙️ Sozlamalar") + `<div class="settings-list">
+        ${row("🎵 Fon musiqasi", "Ilova ochilganda yangraydi", toggle("music", store("music") !== "off"))}
+        ${row("✨ Kirish animatsiyasi", "Ochilishdagi TK ekrani", toggle("intro", prefs.intro))}
+        ${row("❄️ Qor va girlyanda", "O‘chirsangiz telefon yengil ishlaydi", toggle("decor", prefs.decor))}
+        ${row("🖼 Katta posterlar", "Ro‘yxatda 2 tadan ko‘rsatish", toggle("big", prefs.big))}
+        ${row("🔄 Banner aylanishi", "Yuqoridagi kinolar o‘zi almashadi", toggle("autoSpot", prefs.autoSpot))}
+        ${row("♥ Saqlanganlar", saved.length + " ta kino", act("saved","Ochish"))}
+        ${row("💎 VIP obuna", "Yopiq kinolar", act("vip","Botda ochish"))}
+        ${row("↗ Do‘stlarga ulashish", "Bot havolasi", act("share","Ulashish"))}
+      </div>`);
+    }
+    function botLink(url){
+      if (tg?.openTelegramLink) { tg.openTelegramLink(url); if (!url.includes("/share/")) setTimeout(closeApp, 300); }
+      else window.open(url, "_blank");
     }
 
     document.getElementById("settingsBtn").onclick = openSettings;
+    document.getElementById("donateBtn").onclick = () => openSheet(sheetHead("♥ Botni qo‘llab-quvvatlang") +
+      `<div class="pay"><small>DONAT</small><strong>${esc(donate.card)}</strong><small>${esc(donate.name)}</small></div>
+       <button class="pill gold" style="width:100%" data-act="copy">Karta raqamini nusxalash</button>
+       <p style="color:var(--muted);font-size:12px">Bu majburiy to‘lov emas, bot hammaga bepul ishlayveradi.</p>`);
     document.addEventListener("click", e => {
       const prefBtn = e.target.closest("[data-pref]");
       if (prefBtn) {
         const k = prefBtn.dataset.pref;
-        prefs[k] = !prefs[k];
-        applyPrefs();
-        if (k === "autoSpot") renderSpotlight();
-        openSettings();
+        if (k === "music") mBtn.onclick();
+        else { prefs[k] = !prefs[k]; applyPrefs(); if (k === "autoSpot") renderSpotlight(); }
+        setTimeout(openSettings, 50);
         return;
       }
-      if (e.target.id === "resetPrefsBtn") {
-        prefs = { compact: false, hideBadges: false, autoSpot: true };
-        applyPrefs();
-        renderSpotlight();
-        openSettings();
-        toast("Sozlamalar tiklandi");
-      }
+      const a = e.target.closest("[data-act]")?.dataset.act;
+      if (a === "saved") { closeModal(); go("saved"); }
+      if (a === "vip") botLink(`https://t.me/${BOT_USERNAME}?start=vip`);
+      if (a === "share") botLink(`https://t.me/share/url?url=${encodeURIComponent("https://t.me/" + BOT_USERNAME)}`);
+      if (a === "copy") navigator.clipboard?.writeText(donate.card).then(() => toast("Nusxalandi"), () => toast("Nusxalab bo‘lmadi"));
     });
 
     init();
