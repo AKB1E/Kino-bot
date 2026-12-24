@@ -35,6 +35,9 @@ def part_rows(code, total, idx, bot_username=""):
         nav.append(_btn(f"{idx + 2}-qism ➡️", f"part:{code}:{idx + 1}"))
     rows = [nav, [_btn("⭐ Baholash", f"rt:{code}:0")]]
     if bot_username:
-        link = f"https://t.me/{bot_username}?start=movie_{code}"
+        # Keep the legacy deep-link contract: start=<movie code>.
+        # Telegram opens the bot and /start receives the exact code.
+        link = f"https://t.me/{bot_username}?start={code}"
+        rows.append([{"text": "▶️ Tomosha qilish", "url": link}])
         rows.append([{"text": "↗️ Ulashish", "url": f"https://t.me/share/url?url={link}"}])
     return rows

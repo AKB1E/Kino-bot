@@ -155,6 +155,19 @@ body{background:#100b1d;color:var(--ink)}
 .bnav button.active{color:var(--accent)}
 @media(min-width:760px){.app{max-width:900px}.h-row .card{flex-basis:132px}}
 
+
+/* Weekly carousels: five featured items, smooth looping and a dimensional TOP podium. */
+#weekLoop,#topLoop{scroll-behavior:smooth;scrollbar-width:none;align-items:stretch;padding:10px 5px 18px;perspective:900px}
+#weekLoop .card{flex:0 0 116px}
+.top3d .rank-wrap{position:relative;flex:0 0 128px;padding:8px 4px 4px;transform-style:preserve-3d;transition:transform .35s ease}
+.top3d .rank-wrap:nth-child(odd){transform:rotateY(11deg) translateY(5px)}
+.top3d .rank-wrap:nth-child(even){transform:rotateY(-11deg) translateY(0)}
+.top3d .rank-wrap:active{transform:translateY(-5px) rotateY(0) scale(1.03)}
+.top3d .rank-wrap .card{width:100%;flex-basis:100%}
+.rank-no{position:absolute;z-index:3;left:0;top:0;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#ffe28a,#c98b20);color:#25172a;font-weight:900;box-shadow:0 5px 14px #0008;border:2px solid #fff5}
+@media(hover:hover){.top3d .rank-wrap:hover{transform:translateY(-8px) rotateY(0) scale(1.04)}}
+@media(prefers-reduced-motion:reduce){#weekLoop,#topLoop{scroll-behavior:auto}.top3d .rank-wrap{transition:none}}
+
 </style>
 </head>
 <body>
@@ -264,29 +277,15 @@ body{background:#100b1d;color:var(--ink)}
         watched[key] = [...new Set([...(watched[key] || []), part])];
         localStorage.setItem("watched_eps", JSON.stringify(watched));
         if (document.getElementById("modal").classList.contains("open")) openDetail(key, false);
+        syncServer({ action: "mark_watched", code: key, part });
       };
-      toast("Yuborilmoqda…");
-
-      if (initData) {
-        try {
-          const r = await fetch("/api/send-movie", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
-            body: JSON.stringify({ code: key, part }),
-          });
-          const d = await r.json();
-          if (r.ok && d.ok) {
-            mark();
-            sending = false;
-            fallbackDeepLink(code, part);
-            toast("✈ Telegram bot ochildi — kino shu chatda yuboriladi");
-            return;
-          }
-        } catch {}
-      }
-      sending = false; mark();
-      fallbackDeepLink(code, part);
-      toast("✈ Bot ochildi — kino yuboriladi");
+      const payload = part > 1 ? `movie_${key}_p${part}` : key;
+      const url = `https://t.me/${BOT_USERNAME}?start=${encodeURIComponent(payload)}`;
+      mark();
+      sending = false;
+      if (tg?.openTelegramLink) tg.openTelegramLink(url);
+      else window.open(url, "_blank", "noopener");
+      toast("✈ Telegram bot ochilmoqda — kino shu chatga yuboriladi");
     }
 
     function renderSpotlight(){
@@ -367,19 +366,44 @@ body{background:#100b1d;color:var(--ink)}
 
     let homeMedia = "all";
     let homeLatestLimit = 30;
+    let homeCarouselTimers = [];
+    function startLoopingRow(id){
+      const row = document.getElementById(id);
+      if (!row || row.children.length < 2) return;
+      let pausedUntil = 0;
+      const pause = () => { pausedUntil = Date.now() + 9000; };
+      row.addEventListener("touchstart", pause, {passive:true});
+      row.addEventListener("pointerdown", pause);
+      const timer = setInterval(() => {
+        if (Date.now() < pausedUntil) return;
+        const item = row.firstElementChild;
+        if (!item) return;
+        const step = item.getBoundingClientRect().width + 10;
+        const max = row.scrollWidth - row.clientWidth;
+        if (row.scrollLeft >= max - step * .6) row.scrollTo({left:0,behavior:"smooth"});
+        else row.scrollBy({left:step,behavior:"smooth"});
+      }, 3200);
+      homeCarouselTimers.push(timer);
+    }
     function renderHome(){
+      homeCarouselTimers.forEach(clearInterval); homeCarouselTimers = [];
       const list = movies.filter(m => homeMedia === "all" || isSeries(m) === (homeMedia === "series"));
-      const sorted = key => [...list].sort((a,b) => (b[key]||0) - (a[key]||0) || (b.views||0) - (a.views||0));
+      const sorted = key => [...list].sort((a,b) => Number(b[key]||0) - Number(a[key]||0) || Number(b.views||0) - Number(a.views||0));
       const head = (title, page) => `<div class="sec-head"><h3>${title}</h3><button class="more" data-go="${page}">Hammasi ›</button></div>`;
       const cols = GENRES.filter(g => g !== "Serial").map(g => [g, list.filter(m => hasGenre(m,g))]).filter(x => x[1].length).sort((a,b) => b[1].length - a[1].length);
+      const weekly = [...list].sort((a,b) => Number(b.latest_id||0) - Number(a.latest_id||0)).slice(0,5);
+      const topFive = sorted("week").slice(0,5);
+      const ranked = topFive.map((m,i) => `<div class="rank-wrap"><span class="rank-no">${i+1}</span>${card(m)}</div>`).join("");
       document.querySelectorAll(".hseg button").forEach(b => b.classList.toggle("active", b.dataset.home === homeMedia));
       document.getElementById("rows").innerHTML =
         (cols.length ? head("📚 Kolleksiyalar","genres") + `<div class="h-row">${cols.map(([g,l]) => `<div class="col-card" data-go="genre" data-value="${g}"><div class="col-thumbs">${[0,1,2,3].map(i => l[i]?.poster_url ? `<img src="${esc(l[i].poster_url)}" loading="lazy" onerror="this.remove()">` : `<i>${ICONS[GENRES.indexOf(g)]}</i>`).join("")}</div><strong>${g}</strong><small>${l.length} ta kino</small></div>`).join("")}</div>` : "") +
-        head("🔥 Haftaning TOPi","popular") + `<div class="h-row">${sorted("week").slice(0,12).map(card).join("")}</div>` +
+        head("🎞 Hafta kinolari","new") + `<div class="h-row week-loop" id="weekLoop">${weekly.map(card).join("")}</div>` +
+        head("🔥 Haftaning TOPi","popular") + `<div class="h-row top3d" id="topLoop">${ranked}</div>` +
         head("🌍 Davlatlar","countries") + `<div class="h-row">${landNames().slice(0,20).map(c => `<button class="land" data-go="country" data-value="${esc(c)}"><span>${flag(c)}</span>${esc(c)}<small>${inLand(c)} ta</small></button>`).join("")}</div>` +
         head("🆕 Eng oxirgi chiqqanlar","new") +
         `<div class="grid">${sorted("latest_id").slice(0,homeLatestLimit).map(card).join("")}</div>` +
         (list.length > homeLatestLimit ? `<button class="pill gold home-more" data-home-load="1">Yana kinolarni ko‘rsatish ↓</button>` : "");
+      startLoopingRow("weekLoop"); startLoopingRow("topLoop");
     }
 
     function getFiltered(){
@@ -469,8 +493,17 @@ body{background:#100b1d;color:var(--ink)}
         if (poster) top.style.setProperty("--bg-img", `url("${poster.replace(/"/g,"")}")`);
         top.insertAdjacentHTML("afterend", `<dl class="info">${info.map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`);
       }
+      const titleTokens = name => norm(name).replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(w => w.length >= 3 && !/^\d+$/.test(w) && !["film","kino","qism","the","and","part","movie"].includes(w));
+      const baseTokens = titleTokens(m.name);
+      const franchise = movies.filter(x => x.code !== m.code && (
+        norm(x.name).startsWith(norm(m.name)) || norm(m.name).startsWith(norm(x.name)) ||
+        titleTokens(x.name).some(w => baseTokens.includes(w))
+      ));
       const first = norm(String(m.genre||"").split(/[,;|/]/)[0]).trim();
-      const like = first ? movies.filter(x => x.code !== m.code && norm(x.genre).includes(first)).slice(0,10) : [];
+      const genreMatches = first ? movies.filter(x => x.code !== m.code && norm(x.genre).includes(first)) : [];
+      const unique = new Map();
+      [...franchise, ...genreMatches].forEach(x => unique.set(String(x.code), x));
+      const like = [...unique.values()].slice(0,10);
       if (like.length) document.getElementById("sheet").insertAdjacentHTML?.("beforeend", `<div class="sec-head"><h3>O‘xshash kinolar</h3></div><div class="h-row">${like.map(card).join("")}</div>`);
       document.getElementById("modal").classList.add("open");
       if (m.caption === undefined) fetch(`/api/movies/${encodeURIComponent(m.code)}`).then(r => r.json()).then(d => {
@@ -525,11 +558,18 @@ body{background:#100b1d;color:var(--ink)}
     });
 
     const audio = document.getElementById("bgMusic"), mBtn = document.getElementById("musicToggleBtn");
+    const setMusicState = on => mBtn.setAttribute("aria-pressed", String(on));
+    const tryAutoplay = () => audio.play().then(() => setMusicState(true)).catch(() => setMusicState(false));
+    // Try on entry, then retry once after the first real interaction (browser autoplay policy).
+    tryAutoplay();
+    const firstGesture = () => { if (audio.paused) tryAutoplay(); document.removeEventListener("pointerdown", firstGesture); };
+    document.addEventListener("pointerdown", firstGesture, { once: true, passive: true });
     mBtn.onclick = () => {
-      const done = on => mBtn.setAttribute("aria-pressed", on);
-      if (audio.paused) audio.play().then(() => done(true)).catch(() => toast("Musiqa ijro etilmadi"));
-      else { audio.pause(); done(false); }
+      if (audio.paused) audio.play().then(() => setMusicState(true)).catch(() => toast("Musiqa ijro etilmadi"));
+      else { audio.pause(); setMusicState(false); }
     };
+    audio.addEventListener("pause", () => setMusicState(false));
+    audio.addEventListener("play", () => setMusicState(true));
 
     document.querySelector(".seg").onclick = e => { const b = e.target.closest("[data-media]"); if(!b) return; activeMedia = b.dataset.media; renderAll(); };
     document.querySelectorAll(".bnav [data-tab]").forEach(b => b.onclick = () => go(b.dataset.tab));

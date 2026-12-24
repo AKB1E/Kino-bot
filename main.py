@@ -523,6 +523,22 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         append_movies_to_db(code, name, [item])
         if genre or country or year:
             update_movie_info(code, genre, country, year)
+
+        # Every playable post in the base channel gets the legacy start=<code> button.
+        # This works for both a one-part movie and a serial (which opens its episode list).
+        bot_username = await get_bot_username(context)
+        if bot_username and str(code).strip() and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(code).strip()):
+            watch_url = f"https://t.me/{bot_username}?start={str(code).strip()}"
+            markup = InlineKeyboardMarkup([[InlineKeyboardButton("▶️ Tomosha qilish", url=watch_url)]])
+            try:
+                await context.bot.edit_message_reply_markup(
+                    chat_id=msg.chat.id,
+                    message_id=msg.message_id,
+                    reply_markup=markup,
+                )
+            except TelegramError as e:
+                logger.warning("Kino postiga tomosha tugmasi qo'shilmadi (%s): %s", code, e)
+
         logger.info("Baza kanaldan saqlandi: kod %s", code)
     except Exception:
         logger.exception("Kanal postini saqlashda xatolik")

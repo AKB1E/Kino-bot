@@ -39,7 +39,9 @@ psycopg2-binary>=2.9.0
 - Premium to‘q ko‘k/oltin rangli, telefon ekranlariga mos katalog.
 - Kino posterlari lazy-load bilan yuklanadi; rasm topilmasa nomi ko‘rsatiladigan fallback mavjud.
 - Kino tafsilotlarida poster, tavsif/izoh, yil, davlat va qismlar ko‘rsatiladi (bazada mavjud maydonlar asosida).
-- Musiqa avtomatik ijro etilmaydi; foydalanuvchi tugma yoki sozlamadan yoqadi/o‘chiradi.
+- Ilova ochilganda musiqa avtomatik ijro etishga urinadi; brauzer autoplay'ni cheklasa, birinchi bosishdan keyin qayta urinadi. Musiqa tugmasi orqali o‘chirib/yoqish mumkin.
+- Baza kanaliga kino qo‘shilgach, postga `▶️ Tomosha qilish` inline tugmasi avtomatik ulanadi. Tugma `https://t.me/BOT_USERNAME?start=KOD` formatidan foydalanadi; masalan `?start=1`. Serialda u qism tanlash oynasini ochadi.
+- Web katalogdagi yuborish tugmalari ham aynan shu Telegram deep-link usulidan foydalanadi, shuning uchun kino ikki marta yuborilmaydi.
 - Qor effekti sozlamadan boshqariladi, animatsiya taxminan 22 FPS bilan cheklangan va ilova fonda bo‘lsa to‘xtaydi.
 - Qidiruvda mos natija bo‘lmasa, aloqasiz TOP kinolar ko‘rsatilmaydi.
 
@@ -69,3 +71,10 @@ Kodi: 1025
 Serial uchun avval serialning birinchi videosini `#SERIAL` tegi va `Nomi`, `Kodi`, `Janr`, `Davlat`, `Yil` maydonlari bilan yuboring. Keyingi qismlarni `#QISM` tegi bilan, `Kodi` maydonida shu serial kodini ko'rsatib yuboring. Eski `kod|nom|janr|davlat|yil` caption formati ham saqlangan.
 
 Botdan kino qo'shish jarayonida ham poster rasmini video bilan birga yuborish mumkin: rasm poster sifatida saqlanadi, video esa ko'rish uchun qism bo'lib qoladi.
+
+
+## Kanal postidagi “Tomosha qilish” tugmasi
+
+Botni baza kanaliga administrator qilib qo‘ying va kamida postlarni tahrirlash huquqini bering. Kanal postining captionida kino kodi ko‘rsatilgan bo‘lishi kerak. Eski `1 | Kino nomi` formati hamda yangi `#KINO` / `#SERIAL` / `#QISM` formatlari qo‘llab-quvvatlanadi. Post bazaga muvaffaqiyatli saqlangach, bot unga `▶️ Tomosha qilish` tugmasini biriktiradi. Tugma `?start=KOD` parametrini uzatadi; masalan `https://t.me/BOT_USERNAME?start=1`.
+
+Agar kanal postida tugma chiqmasa, botning kanal admin huquqini tekshiring va server logidagi “Kino postiga tomosha tugmasi qo‘shilmadi” xabarini ko‘ring.
