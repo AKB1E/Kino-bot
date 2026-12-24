@@ -36,6 +36,14 @@ psycopg2-binary>=2.9.0
 
 ## 🎨 Interfeys yangilanishi
 
+### Ushbu yangilanish
+
+- Haftalik TOP 5 karuseli beshinchi posterдан keyin birinchisiga uzluksiz qaytadi; qo‘lda surish va avtomatik aylanish saqlangan.
+- Haftalik TOP kartalari 3D perspektiva, markaziy poster ajratilishi va yumshoq animatsiyalar bilan yangilandi.
+- O‘xshash kinolar tavsiyasi endi faqat janrga emas, film nomidagi umumiy franchise/kalit so‘zlarga ham qaraydi; masalan, “Forsaj / Fast & Furious” qismlari bir-biriga yaqin tavsiya qilinadi.
+- `music.mp3` loyihaning ildiz papkasida bo‘lishi kerak; brauzer autoplay’ni bloklasa, foydalanuvchining birinchi bosishidan keyin musiqa boshlashga urinadi.
+
+
 - Premium to‘q ko‘k/oltin rangli, telefon ekranlariga mos katalog.
 - Kino posterlari lazy-load bilan yuklanadi; rasm topilmasa nomi ko‘rsatiladigan fallback mavjud.
 - Kino tafsilotlarida poster, tavsif/izoh, yil, davlat va qismlar ko‘rsatiladi (bazada mavjud maydonlar asosida).

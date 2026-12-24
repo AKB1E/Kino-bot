@@ -233,6 +233,7 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
                     "genre": head.get("genre") or "",
                     "country": head.get("country") or "",
                     "year": head.get("year"),
+                    "quality": head.get("quality") or "",
                     "lang": head.get("lang") or "",
                     "caption": head.get("caption") or "",
                     "views": sum(int(p.get("views") or 0) for p in parts),
@@ -293,7 +294,10 @@ def respond(target, range_header=None, method="GET", body_bytes=b"", init_data_h
 
         if path in FILES:
             name, ctype = FILES[path]
-            with open(os.path.join(ROOT, name), "rb") as f:
+            file_path = os.path.join(ROOT, name)
+            if not os.path.isfile(file_path):
+                return 404, {**cors, "Content-Type": "text/plain"}, b"File not found"
+            with open(file_path, "rb") as f:
                 data = f.read()
             headers = {"Content-Type": ctype}
             if name.endswith(".html"):

@@ -47,7 +47,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;background:0;borde
 .cat-strip{gap:8px;padding-bottom:8px}
 
 /* bosh banner */
-.spotlight{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.spotlight{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;scroll-behavior:smooth}
 .spotlight:empty{display:none}
 .slide{position:relative;isolation:isolate;flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:18px 16px 16px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(160deg,#3a0d12,#121217);text-align:center;cursor:pointer}
 .slide::before{content:"";position:absolute;inset:-30px;z-index:-2;background:var(--bg-img) center/cover;filter:blur(24px) saturate(1.3) brightness(.65)}
@@ -123,10 +123,13 @@ body.no-badges .badge,body.no-badges .q,body.no-badges .star{display:none}
 .quick button{flex:0 0 60px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;border-radius:0;font-size:10px;white-space:nowrap}
 .quick span{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:25px;box-shadow:0 6px 14px #0006;border:2px solid transparent}
 .quick .on{background:none;color:var(--gold)}.quick .on span{border-color:var(--gold);box-shadow:0 0 16px #ffc83d66}
-/* 3D haftalik top */
-.flow{gap:6px;padding:16px calc(50% - 75px) 8px;scroll-snap-type:x mandatory;perspective:800px}
-.flow .card{flex:0 0 150px;scroll-snap-align:center;text-align:center;transition:none;animation:none}
-.flow .card.mid .poster-box{border:2px solid var(--gold);box-shadow:0 0 26px #ffc83d55}
+/* 3D haftalik TOP — markaziy poster oldinda, yonidagilar qiya */
+.flow{gap:8px;padding:18px calc(50% - 75px) 12px;scroll-snap-type:x mandatory;perspective:1000px;transform-style:preserve-3d;overscroll-behavior-x:contain}
+.flow .card{flex:0 0 150px;scroll-snap-align:center;text-align:center;transition:transform .42s cubic-bezier(.2,.75,.25,1),filter .42s;transform-style:preserve-3d;will-change:transform;animation:none}
+.flow .card .poster-box{border:1px solid #ffffff20;box-shadow:0 12px 26px #0009;transition:box-shadow .42s,border-color .42s;transform:translateZ(0)}
+.flow .card.mid .poster-box{border:2px solid var(--gold);box-shadow:0 0 28px #ffc83d66,0 18px 38px #000b}
+.flow .card:not(.mid){filter:saturate(.78) brightness(.82)}
+@media(prefers-reduced-motion:reduce){.flow .card,.flow .card .poster-box{transition:none!important}}
 /* kolleksiya va davlatlar */
 .col-card{flex:0 0 200px;text-align:left;padding:0}.col-thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;height:92px;border-radius:12px;overflow:hidden;background:var(--card);border:1px solid var(--line);margin-bottom:6px}
 .col-thumbs img{width:100%;height:88px;object-fit:cover}.col-thumbs i{display:grid;place-items:center;font-style:normal;font-size:22px}
@@ -288,25 +291,38 @@ body:has(#q:focus) .bnav{display:none}
     function renderSpotlight(){
       const top = [...movies].sort((a,b) => (b.week||0) - (a.week||0) || (b.views||0) - (a.views||0)).slice(0, 5);
       const box = document.getElementById("spotlight"), dots = document.getElementById("dots");
-      box.innerHTML = top.map((m,i) => {
+      clearInterval(spotTimer);
+      if (!top.length) { box.innerHTML = ""; dots.innerHTML = ""; return; }
+      const slideHTML = (m, i, clone = false) => {
         const p = m.poster_url || defaultPoster;
-        return `<article class="slide" data-open="${esc(m.code)}" style="${p?`--bg-img:url('${esc(p)}')`:""}">
+        return `<article class="slide" data-open="${esc(m.code)}" data-slide-index="${i}" ${clone?'data-slide-clone="1"':''} style="${p?`--bg-img:url('${esc(p)}')`:""}">
           <div class="slide-poster">${p?`<img src="${esc(p)}" alt="" onerror="this.remove()">`:`<span>🎬</span>`}</div>
           <div class="slide-info"><span class="spot-tag">🏆 ${i ? "Hafta topi №" + (i+1) : "Hafta kinosi"}</span><h2>${esc(m.name)}</h2><small>${esc([m.year, m.genre, m.rating && "★ " + m.rating].filter(Boolean).join(" · "))}</small>
           <button class="pill gold" data-quick="${esc(m.code)}">${isSeries(m) ? "📺 Qismlarni tanlash" : "📥 Botga yuborish"}</button></div></article>`;
-      }).join("");
-      const mark = n => dots.innerHTML = top.map((_,i) => `<span class="dot ${i===n?"active":""}"></span>`).join("");
+      };
+      // Birinchi slaydning nusxasi oxiriga qo'shiladi: beshinchidan keyin aylana uzilmaydi.
+      box.innerHTML = top.map((m,i)=>slideHTML(m,i)).join("") + (top.length > 1 ? slideHTML(top[0],0,true) : "");
+      const gap = 10, step = () => box.clientWidth + gap;
+      const mark = n => { spotIdx = ((n % top.length) + top.length) % top.length; dots.innerHTML = top.map((_,i) => `<span class="dot ${i===spotIdx?"active":""}"></span>`).join(""); };
+      const at = () => Math.max(0, Math.round(box.scrollLeft / Math.max(1, step())));
       mark(0);
-      const at = () => Math.min(top.length - 1, Math.max(0, Math.round(box.scrollLeft / Math.max(1, box.clientWidth + 10))));
-      box.onscroll = () => mark(at());
-      clearInterval(spotTimer);
+      let resetPending = false;
+      box.onscroll = () => {
+        const n = at();
+        if (n >= top.length && !resetPending) {
+          resetPending = true;
+          mark(0);
+          setTimeout(() => { box.scrollTo({left:0,behavior:"auto"}); resetPending = false; }, 520);
+        } else mark(n);
+      };
       let touched = 0;
       box.ontouchstart = () => touched = Date.now();
-      if (!prefs.autoSpot) return;
+      box.onpointerdown = () => touched = Date.now();
+      if (!prefs.autoSpot || top.length < 2) return;
       spotTimer = setInterval(() => {
-        if (!top.length || Date.now() - touched < 8000) return;
-        const next = at() >= top.length - 1 ? 0 : at() + 1;
-        box.scrollTo({ left: next * (box.clientWidth + 10), behavior: next === 0 ? "auto" : "smooth" });
+        if (Date.now() - touched < 8000 || resetPending) return;
+        const next = at() >= top.length - 1 ? top.length : at() + 1;
+        box.scrollTo({left:next * step(),behavior:"smooth"});
         mark(next);
       }, 5000);
     }
@@ -421,8 +437,9 @@ body:has(#q:focus) .bnav{display:none}
       const mid = f.getBoundingClientRect().left + f.clientWidth / 2;
       [...f.children].forEach(c => {
         const r = c.getBoundingClientRect(), d = Math.max(-1, Math.min(1, (r.left + r.width/2 - mid) / 160));
-        c.style.transform = `rotateY(${-d*24}deg) scale(${1.04 - Math.abs(d)*.18})`;
-        c.classList.toggle("mid", Math.abs(d) < .4);
+        const center = Math.abs(d) < .4;
+        c.style.transform = `translateZ(${center?"28px":"-8px"}) rotateY(${-d*28}deg) rotateX(2deg) scale(${1.06 - Math.abs(d)*.17})`;
+        c.classList.toggle("mid", center);
       });
     }
     function initFlow(){
@@ -519,9 +536,32 @@ body:has(#q:focus) .bnav{display:none}
         if (poster) top.style.setProperty("--bg-img", `url("${poster.replace(/"/g,"")}")`);
         top.insertAdjacentHTML("afterend", `<dl class="info">${info.map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`);
       }
-      const first = norm(String(m.genre||"").split(/[,;|/]/)[0]).trim();
-      const like = first ? movies.filter(x => x.code !== m.code && norm(x.genre).includes(first)).slice(0,10) : [];
-      if (like.length) document.getElementById("sheet").insertAdjacentHTML?.("beforeend", `<div class="sec-head"><h3>O‘xshash kinolar</h3></div><div class="h-row">${like.map(card).join("")}</div>`);
+      const titleKey = value => {
+        let t = norm(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+        t = t.replace(/fast\s*(?:&|and)\s*furious|forsaj|форсаж/g, "fast furious");
+        return t.replace(/[^a-z0-9а-яё\s]/gi, " ").split(/\s+/).filter(w => w.length > 2 && !["the","and","with","for","film","kino","movie","uzbek","tarjima"].includes(w));
+      };
+      const franchise = value => {
+        const t = norm(value);
+        if (/fast\s*(?:&|and)\s*furious|forsaj|форсаж/.test(t)) return "fast-furious";
+        return "";
+      };
+      const baseTokens = new Set(titleKey(m.name));
+      const baseGenre = new Set(norm(m.genre).split(/[,;|/]/).flatMap(titleKey));
+      const baseFranchise = franchise(m.name);
+      const related = movies.filter(x => String(x.code) !== String(m.code)).map(x => {
+        const xt = titleKey(x.name), overlap = xt.filter(w => baseTokens.has(w)).length;
+        const genreOverlap = titleKey(x.genre).filter(w => baseGenre.has(w)).length;
+        let score = 0;
+        if (baseFranchise && franchise(x.name) === baseFranchise) score += 100;
+        score += overlap * 12;
+        score += genreOverlap * 2;
+        if (m.year && x.year && Math.abs(Number(m.year)-Number(x.year)) <= 5) score += 1;
+        return {movie:x,score};
+      }).filter(x => x.score >= (baseFranchise ? 20 : 5))
+        .sort((a,b)=>b.score-a.score || Number(b.movie.views||0)-Number(a.movie.views||0))
+        .slice(0,10).map(x=>x.movie);
+      if (related.length) document.getElementById("sheet").insertAdjacentHTML?.("beforeend", `<div class="sec-head"><h3>O‘xshash kinolar</h3></div><div class="h-row">${related.map(card).join("")}</div>`);
       document.getElementById("modal").classList.add("open");
       tg?.BackButton?.show();
       if (resetRange) document.getElementById("sheet").scrollTop = 0;

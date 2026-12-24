@@ -37,7 +37,7 @@ from database import (
     get_all_user_ids, get_detailed_stats, get_channels_by_type, add_channel_to_db,
     delete_channel_by_id, add_join_request, has_join_request,
     get_admin_ids, get_admins, add_admin_to_db, remove_admin_from_db,
-    get_user_by_id, get_user_by_username, update_movie_info, set_movie_lang,
+    get_user_by_id, get_user_by_username, update_movie_info, set_movie_lang, set_movie_quality,
 )
 
 PORT = int(os.getenv("PORT", "10000"))
@@ -488,6 +488,8 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         first, _, description = rest.partition("\n")
         fields = [x.strip() for x in first.split("|")] + ["", "", ""]
         name, genre, country, year = fields[:4]
+        quality = ""
+        lang_value = ""
     else:
         # New labelled format: #KINO / #SERIAL / #QISM followed by key:value lines.
         lines = caption.splitlines()
@@ -507,6 +509,8 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         genre = fields.get("janr") or fields.get("janri") or fields.get("genre") or ""
         country = fields.get("davlat") or fields.get("davlati") or fields.get("country") or ""
         year = fields.get("yil") or fields.get("year") or ""
+        quality = fields.get("sifat") or fields.get("quality") or fields.get("format") or ""
+        lang_value = fields.get("til") or fields.get("tili") or fields.get("language") or ""
         description = fields.get("tavsif") or fields.get("tavsifi") or "\n".join(description_lines)
         if code and not name and tag == "#QISM":
             existing = get_movies(code, count_view=False)
@@ -525,9 +529,14 @@ async def channel_post_handler(update: Update, context: ContextTypes.DEFAULT_TYP
             append_movies_to_db(code, name, [item])
         if genre or country or year:
             update_movie_info(code, genre, country, year)
-        lang = re.search(r"^\s*tili?\s*:\s*(.+)$", msg.caption or msg.text or "", re.I | re.M)
-        if lang:
-            set_movie_lang(code, lang.group(1))
+        if quality:
+            set_movie_quality(code, quality)
+        if lang_value:
+            set_movie_lang(code, lang_value)
+        else:
+            lang = re.search(r"^\s*tili?\s*:\s*(.+)$", msg.caption or msg.text or "", re.I | re.M)
+            if lang:
+                set_movie_lang(code, lang.group(1).strip())
 
         # Every playable post in the base channel gets the legacy start=<code> button.
         # This works for both a one-part movie and a serial (which opens its episode list).

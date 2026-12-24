@@ -47,6 +47,7 @@ def init_database():
             cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS genre TEXT DEFAULT '';")
             cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS country TEXT DEFAULT '';")
             cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS year INTEGER;")
+            cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS quality TEXT DEFAULT '';")
             cur.execute("ALTER TABLE movies ADD COLUMN IF NOT EXISTS part_order INTEGER DEFAULT 0;")
             cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;")
             cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name TEXT;")
@@ -159,7 +160,7 @@ def get_movies(code, count_view=True):
                 )
             cur.execute("""
                 SELECT id, code, name, media_type, file_id, caption, poster_url,
-                       genre, country, year, views, part_order, lang
+                       genre, country, year, quality, views, part_order, lang
                 FROM movies
                 WHERE code = %s
                 ORDER BY part_order ASC, id ASC;
@@ -326,6 +327,21 @@ def update_movie_info(code, genre, country, year):
         conn.close()
 
 
+def set_movie_quality(code, quality):
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE movies SET quality = %s WHERE code = %s;",
+                (str(quality or "").strip()[:80], str(code).strip()),
+            )
+            updated = cur.rowcount > 0
+        conn.commit()
+        return updated
+    finally:
+        conn.close()
+
+
 def set_movie_lang(code, lang):
     conn = get_connection()
     try:
@@ -367,6 +383,7 @@ def get_catalog_movies_v2(q="", genre="", country="", section="all", limit=150):
                     MAX(NULLIF(genre, '')) AS genre,
                     MAX(NULLIF(country, '')) AS country,
                     MAX(year) AS year,
+                    MAX(NULLIF(quality, '')) AS quality,
                     MAX(NULLIF(lang, '')) AS lang,
                     MAX(caption) AS caption,
                     COALESCE(SUM(views), 0) AS views,

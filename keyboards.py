@@ -5,18 +5,26 @@ PER_PAGE, PER_ROW = 20, 5
 
 
 def movie_caption(m, idx, total, bot_username=""):
-    """Bot va web app yuboradigan kino ostidagi yozuv."""
+    """Bot va web app yuboradigan to'liq kino ma'lumotlari."""
     esc = lambda v: html.escape(str(v), quote=False)
     lines = [
-        f"🎬 <b>{esc(m['name'])}</b>",
-        f"🔢 Kod: <code>{esc(m['code'])}</code>" + (f" • 🎞 {idx + 1}/{total}-qism" if total > 1 else ""),
-        f"👁 Ko'rildi: {m['views']} marta" + (f" • @{bot_username}" if bot_username else ""),
+        f"🎬 <b>{esc(m.get('name', 'Noma’lum kino'))}</b>",
+        f"🔢 Kod: <code>{esc(m.get('code', ''))}</code>" + (f" • 🎞 {idx + 1}/{total}-qism" if total > 1 else ""),
     ]
+    if m.get("genre"):
+        lines.append(f"🎭 Janr: {esc(m['genre'])}")
+    if m.get("quality"):
+        lines.append(f"🎞 Sifat: {esc(m['quality'])}")
+    if m.get("country"):
+        lines.append(f"🌍 Davlat: {esc(m['country'])}")
+    if m.get("year"):
+        lines.append(f"📅 Yil: {esc(m['year'])}")
     if m.get("lang"):
         lines.append(f"🗣 Til: {esc(m['lang'])}")
+    lines.append(f"👁 Ko'rildi: {m.get('views', 0)} marta" + (f" • @{bot_username}" if bot_username else ""))
     extra = (m.get("caption") or "").strip()
-    if extra and extra != m["name"]:
-        lines.append("\n" + esc(extra[:700]))
+    if extra and extra != m.get("name"):
+        lines.append("\n" + esc(extra[:450]))
     return "\n".join(lines)
 
 
