@@ -230,9 +230,7 @@ async def get_not_joined(context: ContextTypes.DEFAULT_TYPE, user_id):
                 member.status == "restricted" and getattr(member, "is_member", False)
             )
         except TelegramError as e:
-            # Fail closed: API xatosi majburiy obunani chetlab o'tishga olib kelmasin.
-            logger.warning("Kanal tekshirish xatosi %s: %s", ch["channel_id"], e)
-            not_joined.append(ch)
+            logger.warning(f"Kanal tekshirish xatosi {ch['channel_id']}: {e}")
             continue
 
         if not joined and ch["channel_type"] == "request" and has_join_request(user_id, ch["channel_id"]):

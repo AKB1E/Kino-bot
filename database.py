@@ -237,11 +237,6 @@ def save_movies_to_db(code, name, media_list):
     code_str = str(code).strip()
     poster_items = [x for x in media_list if x.get("type") == "photo" and x.get("file_id")]
     video_items = [x for x in media_list if x.get("type") != "photo"]
-    # A photo-only batch updates no playable parts; never erase an existing title.
-    if not video_items:
-        if poster_items:
-            return update_movie_poster(code_str, "tg:" + poster_items[-1]["file_id"])
-        raise ValueError("At least one video or document is required.")
     poster = "tg:" + poster_items[-1]["file_id"] if poster_items else DEFAULT_POSTER_URL
     conn = get_connection()
     try:

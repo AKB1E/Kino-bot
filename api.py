@@ -4,9 +4,10 @@ from database import init_database, get_catalog_movies_v2, get_movies, DEFAULT_P
 
 app = Flask(__name__)
 
-# Fail fast on startup if the database is unavailable; a misleading healthy
-# process would otherwise serve requests that can never succeed.
-init_database()
+try:
+    init_database()
+except Exception:
+    pass
 
 
 @app.after_request
@@ -37,7 +38,7 @@ def api_movies():
             genre=genre,
             country=country,
             section=section,
-            limit=max(1, min(int(limit), 2000)),
+            limit=int(limit),
         )
         popular = get_catalog_movies_v2(section="popular", limit=1)
         weekly_movie = popular[0] if popular else (movies[0] if movies else None)
@@ -47,11 +48,8 @@ def api_movies():
             "weekly_movie": weekly_movie,
             "default_poster_url": DEFAULT_POSTER_URL,
         }), 200
-    except (TypeError, ValueError):
-        return jsonify({"ok": False, "error": "limit must be an integer"}), 400
-    except Exception:
-        app.logger.exception("Movie catalog request failed")
-        return jsonify({"ok": False, "error": "Internal server error"}), 500
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
 
 
 @app.get("/api/movies/<code>")

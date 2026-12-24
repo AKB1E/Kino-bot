@@ -33,17 +33,6 @@ Render.com (yoki boshqa xosting) panelida quyidagi o'zgaruvchilarni (Environment
 python-telegram-bot>=20.0
 python-dotenv>=1.0.0
 psycopg2-binary>=2.9.0
-flask>=3.0.0
-gunicorn>=21.2.0
-```
-
-## 🛠 Tuzatishlar
-
-- Telegram kanal a'zoligini tekshirishda Telegram API xatosi yuz bersa, yopiq kontent ruxsatsiz ochilmaydi.
-- Mini App `initData` tekshiruvida takrorlangan parametrlar, eskirgan va kelajakdagi `auth_date` qiymatlari rad etiladi.
-- Faqat poster yuborilganda mavjud kino qismlari tasodifan o'chirib yuborilmaydi.
-- Eski Flask API'da katalog limiti chegaralandi va ichki server xatolari mijozga oshkor qilinmaydi.
-- README'dagi kutubxonalar ro'yxatining Markdown bloki tuzatildi.
 
 ## 🎨 Interfeys yangilanishi
 

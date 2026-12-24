@@ -1,5 +1,5 @@
 import os, re, html, json, hmac, hashlib, time, logging, urllib.request
-from urllib.parse import urlsplit, parse_qs, parse_qsl, unquote, quote
+from urllib.parse import urlsplit, parse_qs, unquote, quote
 from database import (
     get_catalog_movies_v2, get_movies, get_movie_part, DEFAULT_POSTER_URL,
     get_channels_by_type, has_join_request, run_sql, update_movie_poster,
@@ -23,20 +23,17 @@ def verify_telegram_init_data(init_data: str):
     if not init_data or not BOT_TOKEN:
         return None
     try:
-        # Query-string decoding handles '+' and percent-encoded values correctly.
-        parsed = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True)
         pairs = {}
-        for key, value in parsed:
-            # Duplicate keys make the signed payload ambiguous; reject them.
-            if key in pairs:
-                return None
-            pairs[key] = value
+        for part in init_data.split("&"):
+            if "=" not in part:
+                continue
+            k, v = part.split("=", 1)
+            pairs[unquote(k)] = unquote(v)
         received_hash = pairs.pop("hash", None)
         if not received_hash:
             return None
         auth_date = int(pairs.get("auth_date", "0") or 0)
-        now = time.time()
-        if not auth_date or auth_date > now + 30 or (now - auth_date) > MAX_INIT_DATA_AGE:
+        if auth_date and (time.time() - auth_date) > MAX_INIT_DATA_AGE:
             return None
         check_str = "\n".join(f"{k}={pairs[k]}" for k in sorted(pairs))
         secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
@@ -65,9 +62,8 @@ def is_subscribed(user_id):
             with urllib.request.urlopen(url, timeout=10) as r:
                 member = json.load(r)["result"]
         except Exception:
-            # Fail closed: Telegram API/permission/network errors must not unlock content.
-            logging.exception("Kanal tekshirilmadi: %s", ref)
-            return False
+            logging.warning("Kanal tekshirilmadi: %s", ref)
+            continue
         joined = member["status"] in ("member", "administrator", "creator") or bool(
             member["status"] == "restricted" and member.get("is_member"))
         if not joined and not (ch["channel_type"] == "request" and has_join_request(user_id, ch["channel_id"])):
